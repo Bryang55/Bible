@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Dimensions,
   FlatList,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -18,7 +19,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { getBookById, TRANSLATIONS, type BibleBook } from "@/constants/bible";
 import { getChapterTitle } from "@/constants/chapterTitles";
+import { hasCrossRefs } from "@/constants/crossRefs";
+import { useBookmarks } from "@/context/BookmarksContext";
 import { useBible, getFontSize } from "@/context/BibleContext";
+import { type HighlightColor, HIGHLIGHT_SWATCHES, SWATCH_DOTS, useHighlights } from "@/context/HighlightsContext";
 import { fetchChapter, type BibleVerse } from "@/services/bibleApi";
 import BibleVideosModal from "@/components/BibleVideosModal";
 import CrossRefModal from "@/components/CrossRefModal";
@@ -43,7 +47,9 @@ export default function ReaderScreen() {
     bookId: string; bookName: string; chapter: string;
   }>();
 
-  const { translation, fontSize: fontSizeKey, setFontSize, setLastRead, addToRecent } = useBible();
+  const { translation, setTranslation, fontSize: fontSizeKey, setFontSize, setLastRead, addToRecent } = useBible();
+  const { isBookmarked, addBookmark, removeBookmark, getBookmarkId } = useBookmarks();
+  const { addHighlight, removeHighlight, getHighlight } = useHighlights();
 
   const SIZES: import("@/context/BibleContext").FontSize[] = ["small", "medium", "large", "xlarge"];
   const sizeIndex = SIZES.indexOf(fontSizeKey);
@@ -60,7 +66,9 @@ export default function ReaderScreen() {
   const [cache, setCache] = useState<Record<string, CacheEntry>>({});
   const [parallel, setParallel] = useState(false);
   const [parallelTrans, setParallelTrans] = useState(defaultParallel);
-  const [showPicker, setShowPicker] = useState(false);
+  const [parallelPickerVisible, setParallelPickerVisible] = useState(false);
+  const [activeParallelVerse, setActiveParallelVerse] = useState<number | null>(null);
+  const [showParallelColors, setShowParallelColors] = useState(false);
   const [selectedVerse, setSelectedVerse] = useState<number | null>(null);
   const [selectedWord, setSelectedWord] = useState<string>("");
   const [langModalVisible, setLangModalVisible] = useState(false);
@@ -178,8 +186,20 @@ export default function ReaderScreen() {
   const toggleParallel = () => {
     Haptics.selectionAsync();
     setParallel((p) => !p);
-    setShowPicker(false);
+    setActiveParallelVerse(null);
+    setShowParallelColors(false);
   };
+
+  const handleSwapTranslations = () => {
+    Haptics.selectionAsync();
+    const prev = translation;
+    setTranslation(parallelTrans);
+    setParallelTrans(prev);
+    setActiveParallelVerse(null);
+    setShowParallelColors(false);
+  };
+
+  const ALL_HIGHLIGHT_COLORS: HighlightColor[] = ["yellow", "green", "blue", "pink", "purple"];
 
   if (!book) {
     return (
@@ -292,11 +312,17 @@ export default function ReaderScreen() {
                   {parallel && (
                     <View style={[styles.colHeader, { borderBottomColor: colors.border }]}>
                       <Text style={[styles.colLabel, { color: colors.mutedForeground }]}>
-                        {translation.toUpperCase()}
+                        {TRANSLATIONS.find(t => t.id === translation)?.short ?? translation.toUpperCase()}
                       </Text>
-                      <View style={[styles.colHeaderDivider, { backgroundColor: colors.border }]} />
                       <Pressable
-                        onPress={() => setShowPicker((v) => !v)}
+                        onPress={handleSwapTranslations}
+                        hitSlop={10}
+                        style={({ pressed }) => [styles.colSwapBtn, { opacity: pressed ? 0.4 : 0.6 }]}
+                      >
+                        <Feather name="refresh-cw" size={11} color={colors.foreground} />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => setParallelPickerVisible(true)}
                         style={({ pressed }) => [styles.colLabelBtn, { opacity: pressed ? 0.5 : 1 }]}
                       >
                         <Text style={[styles.colLabel, { color: colors.foreground }]}>
@@ -304,32 +330,6 @@ export default function ReaderScreen() {
                         </Text>
                         <Feather name="chevron-down" size={10} color={colors.mutedForeground} />
                       </Pressable>
-                    </View>
-                  )}
-
-                  {/* ── Translation picker ── */}
-                  {parallel && showPicker && (
-                    <View style={[styles.picker, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                      {availableParallelTranslations.map((t, i, arr) => (
-                        <React.Fragment key={t.id}>
-                          <Pressable
-                            onPress={() => { Haptics.selectionAsync(); setParallelTrans(t.id); setShowPicker(false); }}
-                            style={({ pressed }) => [styles.pickerRow, { opacity: pressed ? 0.5 : 1 }]}
-                          >
-                            <Text style={[styles.pickerShort, { color: colors.mutedForeground }]}>{t.short}</Text>
-                            <Text style={[styles.pickerName, { color: colors.foreground }]}>{t.name}</Text>
-                            {t.isOriginal && (
-                              <Text style={[styles.pickerOrig, { color: colors.mutedForeground }]}>original</Text>
-                            )}
-                            {parallelTrans === t.id && (
-                              <Feather name="check" size={13} color={colors.foreground} />
-                            )}
-                          </Pressable>
-                          {i < arr.length - 1 && (
-                            <View style={[styles.pickerRule, { backgroundColor: colors.border }]} />
-                          )}
-                        </React.Fragment>
-                      ))}
                     </View>
                   )}
 
@@ -355,38 +355,159 @@ export default function ReaderScreen() {
                         const v2 = Array.isArray(secondary)
                           ? (secondary as BibleVerse[]).find((s) => s.verse === v.verse)
                           : null;
+                        const highlight = getHighlight(book.id, ch, v.verse);
+                        const highlightBg = highlight
+                          ? (isDark ? HIGHLIGHT_SWATCHES[highlight.color].dark : HIGHLIGHT_SWATCHES[highlight.color].light)
+                          : undefined;
+                        const bookmarked = isBookmarked(book.id, ch, v.verse);
+                        const isActive = activeParallelVerse === v.verse;
+
                         return (
-                          <Pressable
-                            key={v.verse}
-                            onPress={() => { setSelectedVerse(v.verse); setLangModalVisible(true); }}
-                            style={({ pressed }) => [
-                              styles.parallelRow,
-                              { borderBottomColor: colors.border, opacity: pressed ? 0.6 : 1 },
-                            ]}
-                          >
-                            <Text style={[styles.parallelNum, { color: colors.mutedForeground, fontSize: parallelFontSize * 0.68 }]}>
-                              {v.verse}
-                            </Text>
-                            <View style={styles.parallelCol}>
-                              <Text style={[styles.parallelText, { color: colors.foreground, fontSize: parallelFontSize, lineHeight: parallelFontSize * 1.85 }]}>
-                                {v.text.trim()}
+                          <View key={v.verse}>
+                            <Pressable
+                              onPress={() => {
+                                Haptics.selectionAsync();
+                                setShowParallelColors(false);
+                                setActiveParallelVerse(isActive ? null : v.verse);
+                              }}
+                              style={({ pressed }) => [
+                                styles.parallelRow,
+                                { borderBottomColor: isActive ? "transparent" : colors.border },
+                                highlightBg ? { backgroundColor: highlightBg } : undefined,
+                                bookmarked && { borderLeftWidth: 2, borderLeftColor: colors.accent },
+                                pressed && !isActive && { opacity: 0.6 },
+                              ]}
+                            >
+                              <Text style={[styles.parallelNum, { color: hasCrossRefs(book.id, ch, v.verse) ? colors.accent : colors.mutedForeground, fontSize: parallelFontSize * 0.68 }]}>
+                                {v.verse}
                               </Text>
-                            </View>
-                            <View style={[styles.parallelDivider, { backgroundColor: colors.border }]} />
-                            <View style={styles.parallelCol}>
-                              {!secondary || secondary === "loading" ? (
-                                <ActivityIndicator color={colors.mutedForeground} size="small" style={{ marginTop: 2 }} />
-                              ) : secondary === "error" ? (
-                                <Text style={[styles.parallelText, { color: colors.mutedForeground, fontSize: parallelFontSize }]}>—</Text>
-                              ) : v2 ? (
-                                <Text style={[styles.parallelText, { color: colors.foreground, fontSize: parallelFontSize, lineHeight: parallelFontSize * 1.85, writingDirection: isRTL ? "rtl" : "ltr" }]}>
-                                  {v2.text.trim()}
+                              <View style={styles.parallelCol}>
+                                <Text style={[styles.parallelText, { color: colors.foreground, fontSize: parallelFontSize, lineHeight: parallelFontSize * 1.85 }]}>
+                                  {v.text.trim()}
                                 </Text>
-                              ) : (
-                                <Text style={[styles.parallelText, { color: colors.mutedForeground, fontSize: parallelFontSize }]}>—</Text>
-                              )}
-                            </View>
-                          </Pressable>
+                              </View>
+                              <View style={[styles.parallelDivider, { backgroundColor: colors.border }]} />
+                              <View style={styles.parallelCol}>
+                                {!secondary || secondary === "loading" ? (
+                                  <ActivityIndicator color={colors.mutedForeground} size="small" style={{ marginTop: 2 }} />
+                                ) : secondary === "error" ? (
+                                  <Text style={[styles.parallelText, { color: colors.mutedForeground, fontSize: parallelFontSize }]}>—</Text>
+                                ) : v2 ? (
+                                  <Text style={[styles.parallelText, { color: colors.foreground, fontSize: parallelFontSize, lineHeight: parallelFontSize * 1.85, writingDirection: isRTL ? "rtl" : "ltr" }]}>
+                                    {v2.text.trim()}
+                                  </Text>
+                                ) : (
+                                  <Text style={[styles.parallelText, { color: colors.mutedForeground, fontSize: parallelFontSize }]}>—</Text>
+                                )}
+                              </View>
+                            </Pressable>
+
+                            {/* ── Parallel action bar ── */}
+                            {isActive && (
+                              <View style={[styles.parallelActions, { backgroundColor: colors.card, borderBottomColor: colors.border, borderTopColor: colors.border }]}>
+                                {/* Bookmark */}
+                                <Pressable
+                                  hitSlop={6}
+                                  onPress={() => {
+                                    Haptics.selectionAsync();
+                                    if (bookmarked) {
+                                      const id = getBookmarkId(book.id, ch, v.verse);
+                                      if (id) removeBookmark(id);
+                                    } else {
+                                      addBookmark({ bookId: book.id, bookName: book.name, chapter: ch, verse: v.verse, verseText: v.text, translation });
+                                    }
+                                    setActiveParallelVerse(null);
+                                  }}
+                                  style={({ pressed }) => [styles.parallelActionBtn, { opacity: pressed ? 0.4 : 1 }]}
+                                >
+                                  <Feather name="bookmark" size={15} color={bookmarked ? colors.accent : colors.foreground} />
+                                </Pressable>
+
+                                <View style={[styles.parallelActionDivider, { backgroundColor: colors.border }]} />
+
+                                {/* Highlight */}
+                                <Pressable
+                                  hitSlop={6}
+                                  onPress={() => { Haptics.selectionAsync(); setShowParallelColors(v => !v); }}
+                                  style={({ pressed }) => [styles.parallelActionBtn, { opacity: pressed ? 0.4 : 1 }]}
+                                >
+                                  <Feather name="edit-2" size={15} color={highlight ? SWATCH_DOTS[highlight.color] : colors.foreground} />
+                                </Pressable>
+
+                                {/* Cross-refs */}
+                                {hasCrossRefs(book.id, ch, v.verse) && (
+                                  <>
+                                    <View style={[styles.parallelActionDivider, { backgroundColor: colors.border }]} />
+                                    <Pressable
+                                      hitSlop={6}
+                                      onPress={() => { setCrossRefVerse(v.verse); setCrossRefVisible(true); setActiveParallelVerse(null); }}
+                                      style={({ pressed }) => [styles.parallelActionBtn, { opacity: pressed ? 0.4 : 1 }]}
+                                    >
+                                      <Feather name="link" size={15} color={colors.foreground} />
+                                    </Pressable>
+                                  </>
+                                )}
+
+                                <View style={[styles.parallelActionDivider, { backgroundColor: colors.border }]} />
+
+                                {/* Watch */}
+                                <Pressable
+                                  hitSlop={6}
+                                  onPress={() => { setWatchVerse(v.verse); setWatchVisible(true); setActiveParallelVerse(null); }}
+                                  style={({ pressed }) => [styles.parallelActionBtn, { opacity: pressed ? 0.4 : 1 }]}
+                                >
+                                  <Feather name="youtube" size={15} color={colors.foreground} />
+                                </Pressable>
+
+                                <View style={[styles.parallelActionDivider, { backgroundColor: colors.border }]} />
+
+                                {/* Language / Strongs */}
+                                <Pressable
+                                  hitSlop={6}
+                                  onPress={() => { setSelectedVerse(v.verse); setLangModalVisible(true); setActiveParallelVerse(null); }}
+                                  style={({ pressed }) => [styles.parallelActionBtn, { opacity: pressed ? 0.4 : 1 }]}
+                                >
+                                  <Feather name="globe" size={15} color={colors.foreground} />
+                                </Pressable>
+                              </View>
+                            )}
+
+                            {/* ── Highlight color picker ── */}
+                            {isActive && showParallelColors && (
+                              <View style={[styles.parallelColorRow, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+                                {highlight && (
+                                  <Pressable
+                                    hitSlop={6}
+                                    onPress={() => { Haptics.selectionAsync(); removeHighlight(book.id, ch, v.verse); setShowParallelColors(false); setActiveParallelVerse(null); }}
+                                    style={({ pressed }) => [styles.parallelColorClear, { borderColor: colors.border, opacity: pressed ? 0.5 : 1 }]}
+                                  >
+                                    <Feather name="x" size={12} color={colors.mutedForeground} />
+                                  </Pressable>
+                                )}
+                                {ALL_HIGHLIGHT_COLORS.map((col) => (
+                                  <Pressable
+                                    key={col}
+                                    hitSlop={6}
+                                    onPress={() => {
+                                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                      if (highlight?.color === col) {
+                                        removeHighlight(book.id, ch, v.verse);
+                                      } else {
+                                        addHighlight(book.id, ch, v.verse, col);
+                                      }
+                                      setShowParallelColors(false);
+                                      setActiveParallelVerse(null);
+                                    }}
+                                    style={({ pressed }) => [
+                                      styles.parallelColorDot,
+                                      { backgroundColor: SWATCH_DOTS[col], opacity: pressed ? 0.5 : 1 },
+                                      highlight?.color === col && styles.parallelColorDotActive,
+                                    ]}
+                                  />
+                                ))}
+                              </View>
+                            )}
+                          </View>
                         );
                       })}
                       <PageFooter book={book} ch={ch} translation={translation} colors={colors} parallelShort={parallelTransObj?.short} />
@@ -474,6 +595,127 @@ export default function ReaderScreen() {
           onClose={() => setWatchVisible(false)}
         />
       )}
+
+      {/* ── Parallel translation picker modal ── */}
+      <Modal
+        visible={parallelPickerVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setParallelPickerVisible(false)}
+      >
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => setParallelPickerVisible(false)}
+        />
+        <View style={[styles.modalSheet, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
+          <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
+          <Text style={[styles.modalTitle, { color: colors.mutedForeground }]}>PARALLEL TRANSLATION</Text>
+
+          {/* Current primary reminder */}
+          <View style={[styles.modalCurRow, { borderColor: colors.border }]}>
+            <Text style={[styles.modalCurLabel, { color: colors.mutedForeground }]}>LEFT COLUMN</Text>
+            <Text style={[styles.modalCurValue, { color: colors.foreground }]}>
+              {TRANSLATIONS.find(t => t.id === translation)?.name ?? translation}
+            </Text>
+          </View>
+
+          <ScrollView style={styles.modalList} showsVerticalScrollIndicator={false}>
+            {/* Group: Original Languages */}
+            <Text style={[styles.modalGroup, { color: colors.mutedForeground }]}>ORIGINAL LANGUAGES</Text>
+            {availableParallelTranslations.filter(t => t.isOriginal).map((t, i, arr) => (
+              <React.Fragment key={t.id}>
+                <Pressable
+                  onPress={() => { Haptics.selectionAsync(); setParallelTrans(t.id); setParallelPickerVisible(false); }}
+                  style={({ pressed }) => [styles.modalRow, { opacity: pressed ? 0.5 : 1 }]}
+                >
+                  <Text style={[styles.modalShort, { color: colors.mutedForeground }]}>{t.short}</Text>
+                  <Text style={[styles.modalName, { color: colors.foreground }]}>{t.name}</Text>
+                  {parallelTrans === t.id && <Feather name="check" size={14} color={colors.accent} />}
+                </Pressable>
+                {i < arr.length - 1 && <View style={[styles.modalRule, { backgroundColor: colors.border }]} />}
+              </React.Fragment>
+            ))}
+
+            {/* Group: English */}
+            <Text style={[styles.modalGroup, { color: colors.mutedForeground }]}>ENGLISH</Text>
+            {availableParallelTranslations.filter(t => t.language === "english").map((t, i, arr) => (
+              <React.Fragment key={t.id}>
+                <Pressable
+                  onPress={() => { Haptics.selectionAsync(); setParallelTrans(t.id); setParallelPickerVisible(false); }}
+                  style={({ pressed }) => [styles.modalRow, { opacity: pressed ? 0.5 : 1 }]}
+                >
+                  <Text style={[styles.modalShort, { color: colors.mutedForeground }]}>{t.short}</Text>
+                  <Text style={[styles.modalName, { color: colors.foreground }]}>{t.name}</Text>
+                  {parallelTrans === t.id && <Feather name="check" size={14} color={colors.accent} />}
+                </Pressable>
+                {i < arr.length - 1 && <View style={[styles.modalRule, { backgroundColor: colors.border }]} />}
+              </React.Fragment>
+            ))}
+
+            {/* Group: Spanish */}
+            {availableParallelTranslations.filter(t => t.language === "spanish").length > 0 && (
+              <>
+                <Text style={[styles.modalGroup, { color: colors.mutedForeground }]}>ESPAÑOL</Text>
+                {availableParallelTranslations.filter(t => t.language === "spanish").map((t, i, arr) => (
+                  <React.Fragment key={t.id}>
+                    <Pressable
+                      onPress={() => { Haptics.selectionAsync(); setParallelTrans(t.id); setParallelPickerVisible(false); }}
+                      style={({ pressed }) => [styles.modalRow, { opacity: pressed ? 0.5 : 1 }]}
+                    >
+                      <Text style={[styles.modalShort, { color: colors.mutedForeground }]}>{t.short}</Text>
+                      <Text style={[styles.modalName, { color: colors.foreground }]}>{t.name}</Text>
+                      {parallelTrans === t.id && <Feather name="check" size={14} color={colors.accent} />}
+                    </Pressable>
+                    {i < arr.length - 1 && <View style={[styles.modalRule, { backgroundColor: colors.border }]} />}
+                  </React.Fragment>
+                ))}
+              </>
+            )}
+
+            {/* Group: Portuguese */}
+            {availableParallelTranslations.filter(t => t.language === "portuguese").length > 0 && (
+              <>
+                <Text style={[styles.modalGroup, { color: colors.mutedForeground }]}>PORTUGUÊS</Text>
+                {availableParallelTranslations.filter(t => t.language === "portuguese").map((t, i, arr) => (
+                  <React.Fragment key={t.id}>
+                    <Pressable
+                      onPress={() => { Haptics.selectionAsync(); setParallelTrans(t.id); setParallelPickerVisible(false); }}
+                      style={({ pressed }) => [styles.modalRow, { opacity: pressed ? 0.5 : 1 }]}
+                    >
+                      <Text style={[styles.modalShort, { color: colors.mutedForeground }]}>{t.short}</Text>
+                      <Text style={[styles.modalName, { color: colors.foreground }]}>{t.name}</Text>
+                      {parallelTrans === t.id && <Feather name="check" size={14} color={colors.accent} />}
+                    </Pressable>
+                    {i < arr.length - 1 && <View style={[styles.modalRule, { backgroundColor: colors.border }]} />}
+                  </React.Fragment>
+                ))}
+              </>
+            )}
+
+            {/* Group: French */}
+            {availableParallelTranslations.filter(t => t.language === "french").length > 0 && (
+              <>
+                <Text style={[styles.modalGroup, { color: colors.mutedForeground }]}>FRANÇAIS</Text>
+                {availableParallelTranslations.filter(t => t.language === "french").map((t, i, arr) => (
+                  <React.Fragment key={t.id}>
+                    <Pressable
+                      onPress={() => { Haptics.selectionAsync(); setParallelTrans(t.id); setParallelPickerVisible(false); }}
+                      style={({ pressed }) => [styles.modalRow, { opacity: pressed ? 0.5 : 1 }]}
+                    >
+                      <Text style={[styles.modalShort, { color: colors.mutedForeground }]}>{t.short}</Text>
+                      <Text style={[styles.modalName, { color: colors.foreground }]}>{t.name}</Text>
+                      {parallelTrans === t.id && <Feather name="check" size={14} color={colors.accent} />}
+                    </Pressable>
+                    {i < arr.length - 1 && <View style={[styles.modalRule, { backgroundColor: colors.border }]} />}
+                  </React.Fragment>
+                ))}
+              </>
+            )}
+
+            <View style={{ height: 32 }} />
+          </ScrollView>
+        </View>
+      </Modal>
     </>
   );
 }
@@ -520,25 +762,76 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 4,
     paddingBottom: 8,
+    gap: 10,
   },
   colLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 1, flex: 1 },
   colLabelBtn: { flexDirection: "row", alignItems: "center", gap: 4, flex: 1, justifyContent: "flex-end" },
-  colHeaderDivider: { width: StyleSheet.hairlineWidth, height: 12, marginHorizontal: 12 },
-
-  /* Picker */
-  picker: { marginHorizontal: 16, marginBottom: 8, borderWidth: StyleSheet.hairlineWidth, borderRadius: 4, overflow: "hidden" },
-  pickerRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 11, gap: 10 },
-  pickerShort: { width: 40, fontSize: 12, fontFamily: "Inter_600SemiBold", letterSpacing: 0.5 },
-  pickerName: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular" },
-  pickerOrig: { fontSize: 11, fontFamily: "Inter_400Regular" },
-  pickerRule: { height: StyleSheet.hairlineWidth, marginHorizontal: 14 },
+  colSwapBtn: { paddingHorizontal: 6 },
 
   /* Parallel verse rows */
   parallelRow: { flexDirection: "row", alignItems: "flex-start", paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   parallelNum: { width: 18, fontFamily: "Inter_400Regular", paddingTop: 3, marginRight: 4 },
   parallelCol: { flex: 1, paddingHorizontal: 4 },
   parallelDivider: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", marginHorizontal: 4 },
-  parallelText: { fontFamily: "Inter_400Regular" },
+  parallelText: { fontFamily: "Lora_400Regular" },
+
+  /* Parallel action bar */
+  parallelActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 0,
+  },
+  parallelActionBtn: { flex: 1, alignItems: "center", paddingVertical: 4 },
+  parallelActionDivider: { width: StyleSheet.hairlineWidth, height: 18 },
+
+  /* Parallel highlight color row */
+  parallelColorRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    gap: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  parallelColorDot: { width: 24, height: 24, borderRadius: 12 },
+  parallelColorDotActive: { transform: [{ scale: 1.25 }] },
+  parallelColorClear: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+
+  /* Translation picker modal */
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.35)" },
+  modalSheet: {
+    maxHeight: "72%",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    paddingTop: 10,
+  },
+  modalHandle: { width: 36, height: 4, borderRadius: 2, alignSelf: "center", marginBottom: 14 },
+  modalTitle: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 1.5, paddingHorizontal: 20, marginBottom: 10 },
+  modalCurRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginHorizontal: 16,
+    marginBottom: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+  },
+  modalCurLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", letterSpacing: 1 },
+  modalCurValue: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  modalList: { flex: 1 },
+  modalGroup: { fontSize: 10, fontFamily: "Inter_600SemiBold", letterSpacing: 1.5, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4 },
+  modalRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 13, gap: 12 },
+  modalShort: { width: 42, fontSize: 12, fontFamily: "Inter_600SemiBold", letterSpacing: 0.5 },
+  modalName: { flex: 1, fontSize: 15, fontFamily: "Inter_400Regular" },
+  modalRule: { height: StyleSheet.hairlineWidth, marginHorizontal: 20 },
 
   /* Loading / error */
   pageCenter: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12 },
