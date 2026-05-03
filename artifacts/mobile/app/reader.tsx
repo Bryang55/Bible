@@ -44,8 +44,8 @@ export default function ReaderScreen() {
   const insets = useSafeAreaInsets();
   const isDark = useColorScheme() === "dark";
 
-  const { bookId, bookName, chapter: chapterParam } = useLocalSearchParams<{
-    bookId: string; bookName: string; chapter: string;
+  const { bookId, bookName, chapter: chapterParam, backLabel } = useLocalSearchParams<{
+    bookId: string; bookName: string; chapter: string; backLabel?: string;
   }>();
 
   const { translation, setTranslation, fontSize: fontSizeKey, setFontSize, setLastRead, addToRecent } = useBible();
@@ -589,6 +589,22 @@ export default function ReaderScreen() {
           </Animated.View>
         )}
 
+        {/* ── Back history chip ── */}
+        {!immersive && !!backLabel && (
+          <Pressable
+            onPress={() => { Haptics.selectionAsync(); router.back(); }}
+            style={({ pressed }) => [
+              styles.backChip,
+              { backgroundColor: colors.secondary, borderColor: colors.border, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <Feather name="arrow-left" size={12} color={colors.accent} />
+            <Text style={[styles.backChipText, { color: colors.accent }]} numberOfLines={1}>
+              {backLabel}
+            </Text>
+          </Pressable>
+        )}
+
         {/* ── Nav bar ── */}
         {!immersive && <View style={[styles.navBar, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: Platform.OS === "web" ? 16 : insets.bottom }]}>
           <Pressable
@@ -632,9 +648,17 @@ export default function ReaderScreen() {
         translation={translation}
         visible={wordModalVisible}
         onClose={() => setWordModalVisible(false)}
-        onNavigate={(bookId, bookName, chapter) => {
+        onNavigate={(destBookId, destBookName, destChapter) => {
           setWordModalVisible(false);
-          router.push({ pathname: "/reader", params: { bookId: String(bookId), bookName, chapter: String(chapter) } });
+          router.push({
+            pathname: "/reader",
+            params: {
+              bookId: String(destBookId),
+              bookName: destBookName,
+              chapter: String(destChapter),
+              backLabel: `${book.name} ${localChapter}`,
+            },
+          });
         }}
       />
       {book && crossRefVerse !== null && (
@@ -801,6 +825,23 @@ function PageFooter({ book, ch, translation, colors, parallelShort }: FooterProp
 }
 
 const styles = StyleSheet.create({
+  backChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    alignSelf: "flex-start",
+    marginLeft: 16,
+    marginBottom: 6,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
+  },
+  backChipText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 0.2,
+  },
   container: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   pager: { flex: 1 },
