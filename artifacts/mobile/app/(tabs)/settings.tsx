@@ -16,6 +16,116 @@ import { TRANSLATIONS, type Translation } from "@/constants/bible";
 import { useBible, type FontSize } from "@/context/BibleContext";
 import { useColors } from "@/hooks/useColors";
 
+// ── User Guide data ────────────────────────────────────────────────────────────
+type FeatherName = React.ComponentProps<typeof Feather>["name"];
+
+interface GuideTip {
+  icon: FeatherName;
+  text: string;
+}
+interface GuideSection {
+  key: string;
+  icon: FeatherName;
+  title: string;
+  tips: GuideTip[];
+}
+
+const GUIDE_SECTIONS: GuideSection[] = [
+  {
+    key: "reading",
+    icon: "book",
+    title: "Reading the Bible",
+    tips: [
+      { icon: "chevrons-right", text: "Swipe left or right anywhere on the page to move between chapters." },
+      { icon: "map-pin",        text: "Tap the book title or chapter number at the top to jump to any book or chapter." },
+      { icon: "arrow-left",     text: "If you navigated here from a link, a back chip (← Book) appears above the nav bar — tap it to return." },
+      { icon: "moon",           text: "Dark and light mode follow your device's system setting automatically." },
+    ],
+  },
+  {
+    key: "verse-tools",
+    icon: "zap",
+    title: "Verse Actions",
+    tips: [
+      { icon: "mouse-pointer",  text: "Tap any verse to expand its action bar." },
+      { icon: "bookmark",       text: "Bookmark — saves the verse to your Bookmarks tab." },
+      { icon: "edit-2",         text: "Highlight — mark the verse in one of 5 colors. Tap the same color again to remove it." },
+      { icon: "tag",            text: "Tag — add the verse to a named Collection (or create a new one)." },
+      { icon: "globe",          text: "Languages — shows the verse in the original Hebrew or Greek with grammatical parsing." },
+      { icon: "git-branch",     text: "Refs — opens cross-references to related passages." },
+      { icon: "play-circle",    text: "Watch — opens a YouTube video relevant to the passage." },
+      { icon: "book-open",      text: "Journal — opens a new journal entry pre-filled with that verse reference." },
+    ],
+  },
+  {
+    key: "word-study",
+    icon: "underline",
+    title: "Word Study & Strong's Concordance",
+    tips: [
+      { icon: "underline",  text: "Words underlined in teal have a Strong's definition. Tap the word to read it." },
+      { icon: "clock",      text: "Long-press any word (hold ~0.4 s) to look up its Strong's number, Greek or Hebrew root, and short gloss." },
+      { icon: "globe",      text: "Tap Languages in the verse action bar to view the full verse in the original language with an interlinear word-by-word breakdown." },
+    ],
+  },
+  {
+    key: "parallel",
+    icon: "columns",
+    title: "Parallel Translation View",
+    tips: [
+      { icon: "columns",    text: "Tap the columns icon in the reader toolbar to enter Parallel mode — two translations side by side." },
+      { icon: "refresh-cw", text: "Tap the swap icon to exchange which translation appears on which side." },
+      { icon: "droplet",    text: "In parallel mode, tap a verse row to highlight it or view cross-references." },
+      { icon: "x",          text: "Tap the columns icon again to return to single-column reading." },
+    ],
+  },
+  {
+    key: "library",
+    icon: "bookmark",
+    title: "Bookmarks, Highlights & Collections",
+    tips: [
+      { icon: "bookmark",   text: "Bookmarks tab — all saved verses grouped by book. Swipe a verse left to remove it." },
+      { icon: "edit-2",     text: "Highlights segment — all colored verses, filterable by color chip." },
+      { icon: "tag",        text: "Collections segment — named groups of verses you've tagged. Tap a verse to open it." },
+      { icon: "search",     text: "Use the search bar at the top of Collections to filter verses across all your groups at once." },
+      { icon: "trash-2",    text: "Long-press a collection name to delete it (all its verses are untagged, not deleted)." },
+    ],
+  },
+  {
+    key: "journal",
+    icon: "book-open",
+    title: "Journal",
+    tips: [
+      { icon: "plus",           text: "Tap New Entry in the Journal tab to write a reflection, prayer, or study note." },
+      { icon: "zap",            text: "Tap the Journal action on any verse in the reader to open an entry pre-linked to that passage." },
+      { icon: "save",           text: "Entries auto-save as you type — no Save button needed. 'Saved' appears briefly in the header." },
+      { icon: "external-link",  text: "Tap the verse chip on a journal card to jump back to that chapter in the reader." },
+      { icon: "trash-2",        text: "Open an entry and tap the trash icon (top left) to permanently delete it." },
+      { icon: "search",         text: "The search bar in the Journal tab searches titles, body text, and verse references." },
+    ],
+  },
+  {
+    key: "search",
+    icon: "search",
+    title: "Search",
+    tips: [
+      { icon: "search",       text: "Type any word or phrase in the Search tab to find matching verses across the entire Bible." },
+      { icon: "mouse-pointer",text: "Tap any result to open that chapter in the reader, scrolled to the matching verse." },
+      { icon: "filter",       text: "Results show book, chapter, and verse number alongside the matching text." },
+    ],
+  },
+  {
+    key: "translations",
+    icon: "globe",
+    title: "Translations & Languages",
+    tips: [
+      { icon: "flag",       text: "English: KJV, WEB, ASV, NIV, NRSV, ESV" },
+      { icon: "flag",       text: "Spanish: RVR60, NVI  ·  Portuguese: ACF, ARC  ·  French: LSG, NEG" },
+      { icon: "book",       text: "Original languages: Hebrew OT (BHS), Greek NT (SBLGNT), Greek OT (LXX)" },
+      { icon: "refresh-cw", text: "Change your default translation in the Translation section above. The reader remembers your choice." },
+    ],
+  },
+];
+
 const FONT_SIZES: { label: string; value: FontSize; size: number }[] = [
   { label: "S", value: "small",   size: 13 },
   { label: "M", value: "medium",  size: 16 },
@@ -86,6 +196,13 @@ export default function SettingsScreen() {
   const { translation, setTranslation, fontSize, setFontSize } = useBible();
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const isDark = colorScheme === "dark";
+
+  const [expandedGuide, setExpandedGuide] = useState<Record<string, boolean>>({});
+
+  const toggleGuide = (key: string) => {
+    Haptics.selectionAsync();
+    setExpandedGuide((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
     const active = LANG_GROUPS.find((g) =>
@@ -252,6 +369,60 @@ export default function SettingsScreen() {
           {i < arr.length - 1 && <View style={[styles.innerRule, { backgroundColor: colors.border }]} />}
         </React.Fragment>
       ))}
+      {/* ── User Guide ── */}
+      <View style={[styles.rule, { backgroundColor: colors.border, marginTop: 28 }]} />
+      <View style={styles.guideLabelRow}>
+        <Text style={[styles.sectionLabel, { color: colors.mutedForeground, paddingTop: 0 }]}>User Guide</Text>
+        <View style={[styles.guideBadge, { backgroundColor: colors.accent + "20" }]}>
+          <Feather name="help-circle" size={11} color={colors.accent} />
+          <Text style={[styles.guideBadgeText, { color: colors.accent }]}>How to use every feature</Text>
+        </View>
+      </View>
+
+      {GUIDE_SECTIONS.map((section) => {
+        const isOpen = expandedGuide[section.key] ?? false;
+        return (
+          <View key={section.key} style={[styles.guideCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
+            <Pressable
+              onPress={() => toggleGuide(section.key)}
+              style={({ pressed }) => [
+                styles.guideHeader,
+                { borderBottomColor: colors.border, borderBottomWidth: isOpen ? StyleSheet.hairlineWidth : 0 },
+                { opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <View style={[styles.guideIconWrap, { backgroundColor: colors.muted }]}>
+                <Feather name={section.icon} size={14} color={colors.foreground} />
+              </View>
+              <Text style={[styles.guideTitle, { color: colors.foreground }]}>{section.title}</Text>
+              <Feather
+                name={isOpen ? "chevron-up" : "chevron-down"}
+                size={14}
+                color={colors.mutedForeground}
+                style={{ marginLeft: "auto" }}
+              />
+            </Pressable>
+
+            {isOpen && (
+              <View style={styles.guideTips}>
+                {section.tips.map((tip, i) => (
+                  <React.Fragment key={i}>
+                    <View style={styles.guideTipRow}>
+                      <View style={[styles.guideTipIcon, { backgroundColor: colors.muted }]}>
+                        <Feather name={tip.icon} size={11} color={colors.mutedForeground} />
+                      </View>
+                      <Text style={[styles.guideTipText, { color: colors.foreground }]}>{tip.text}</Text>
+                    </View>
+                    {i < section.tips.length - 1 && (
+                      <View style={[styles.innerRule, { backgroundColor: colors.border, marginLeft: 46 }]} />
+                    )}
+                  </React.Fragment>
+                ))}
+              </View>
+            )}
+          </View>
+        );
+      })}
     </ScrollView>
   );
 }
@@ -309,6 +480,79 @@ const styles = StyleSheet.create({
   rowTitle: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular" },
   rowSub:   { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
   rowShort: { fontSize: 13 },
+
+  /* User Guide */
+  guideLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingTop: 16,
+    paddingBottom: 10,
+  },
+  guideBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  guideBadgeText: {
+    fontSize: 10,
+    fontFamily: "Inter_500Medium",
+    letterSpacing: 0.2,
+  },
+  guideCard: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+    marginBottom: 8,
+    overflow: "hidden",
+  },
+  guideHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 10,
+  },
+  guideIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  guideTitle: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+    flex: 1,
+  },
+  guideTips: {
+    paddingTop: 4,
+    paddingBottom: 4,
+  },
+  guideTipRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    gap: 12,
+  },
+  guideTipIcon: {
+    width: 22,
+    height: 22,
+    borderRadius: 5,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 1,
+    flexShrink: 0,
+  },
+  guideTipText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 20,
+  },
 
   /* Font size */
   fontRow: { flexDirection: "row", gap: 12, paddingVertical: 16 },
