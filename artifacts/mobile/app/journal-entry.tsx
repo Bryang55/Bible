@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BOOKS } from "@/constants/bible";
 import { useJournal } from "@/context/JournalContext";
 import { useColors } from "@/hooks/useColors";
 
@@ -51,6 +52,18 @@ export default function JournalEntryScreen() {
 
   const existing = isNew ? undefined : getEntry(id);
 
+  // Structured verse data from params — stored once at creation, never overwritten by text edits
+  const structuredVerse = React.useMemo(() => {
+    if (!prefillBookName || !prefillChapter || !prefillVerse) return {};
+    const book = BOOKS.find(b => b.name === prefillBookName);
+    return {
+      bookId: book?.id,
+      bookName: prefillBookName,
+      chapter: parseInt(prefillChapter, 10),
+      verse: parseInt(prefillVerse, 10),
+    };
+  }, []);
+
   const [title, setTitle] = useState(existing?.title ?? "");
   const [body, setBody] = useState(existing?.body ?? "");
   const [verseRef, setVerseRef] = useState(
@@ -81,6 +94,7 @@ export default function JournalEntryScreen() {
           title: newTitle,
           body: newBody,
           verseRef: newVerseRef.trim() || undefined,
+          ...structuredVerse,
         });
         entryIdRef.current = entry.id;
       } else {
@@ -117,7 +131,7 @@ export default function JournalEntryScreen() {
       return;
     }
     if (!entryIdRef.current) {
-      addEntry({ title, body, verseRef: verseRef.trim() || undefined });
+      addEntry({ title, body, verseRef: verseRef.trim() || undefined, ...structuredVerse });
     } else {
       updateEntry(entryIdRef.current, {
         title,

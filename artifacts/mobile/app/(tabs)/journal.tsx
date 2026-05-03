@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BOOKS } from "@/constants/bible";
 import { type JournalEntry, useJournal } from "@/context/JournalContext";
 import { useColors } from "@/hooks/useColors";
 
@@ -43,6 +44,24 @@ function EntryCard({ entry, onPress }: { entry: JournalEntry; onPress: () => voi
     ? entry.body.trim().substring(0, 140)
     : entry.body.trim().split("\n").slice(1).join(" ").substring(0, 140);
 
+  // Resolve bookId from stored data or from bookName lookup
+  const resolvedBookId = entry.bookId ?? BOOKS.find(b => b.name === entry.bookName)?.id;
+  const canNavigateVerse = !!entry.bookName && !!entry.chapter && !!resolvedBookId;
+
+  const handleVerseChipPress = () => {
+    if (!canNavigateVerse) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push({
+      pathname: "/reader",
+      params: {
+        bookId: String(resolvedBookId),
+        bookName: entry.bookName,
+        chapter: String(entry.chapter),
+        backLabel: "Journal",
+      },
+    });
+  };
+
   return (
     <Pressable
       onPress={onPress}
@@ -56,12 +75,29 @@ function EntryCard({ entry, onPress }: { entry: JournalEntry; onPress: () => voi
           {formatDateShort(entry.updatedAt)}
         </Text>
         {!!entry.verseRef && (
-          <View style={[styles.verseBadge, { backgroundColor: colors.accent + "20", borderColor: colors.accent + "40" }]}>
-            <Feather name="bookmark" size={9} color={colors.accent} />
+          <Pressable
+            onPress={e => { e.stopPropagation?.(); handleVerseChipPress(); }}
+            disabled={!canNavigateVerse}
+            style={({ pressed }) => [
+              styles.verseBadge,
+              {
+                backgroundColor: colors.accent + "20",
+                borderColor: canNavigateVerse
+                  ? (pressed ? colors.accent + "80" : colors.accent + "40")
+                  : colors.accent + "40",
+              },
+            ]}
+            hitSlop={6}
+          >
+            <Feather
+              name={canNavigateVerse ? "external-link" : "bookmark"}
+              size={9}
+              color={colors.accent}
+            />
             <Text style={[styles.verseBadgeText, { color: colors.accent }]}>
               {entry.verseRef}
             </Text>
-          </View>
+          </Pressable>
         )}
       </View>
 
