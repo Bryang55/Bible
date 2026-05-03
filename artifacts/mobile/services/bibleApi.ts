@@ -119,6 +119,20 @@ function getGetBibleBookId(bookApiName: string): number | null {
   return bookMap[bookApiName.toLowerCase()] ?? null;
 }
 
+export async function fetchVerse(
+  bookApiName: string,
+  chapter: number,
+  verse: number,
+  translation: string
+): Promise<string | null> {
+  try {
+    const verses = await fetchChapter(bookApiName, chapter, translation);
+    return verses.find((v) => v.verse === verse)?.text?.trim() ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function searchVerses(query: string, translation: string = "kjv"): Promise<BibleVerse[]> {
   const encoded = encodeURIComponent(query);
   const url = `https://bible-api.com/${encoded}?translation=${translation}`;
