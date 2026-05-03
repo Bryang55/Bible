@@ -626,7 +626,7 @@ export default function ReaderScreen() {
       {book && selectedVerse !== null && (
         <LanguageModal book={book} chapter={localChapter} verse={selectedVerse} visible={langModalVisible} onClose={() => setLangModalVisible(false)} />
       )}
-      <WordDefinitionModal word={selectedWord} testament={book.testament} visible={wordModalVisible} onClose={() => setWordModalVisible(false)} />
+      <WordDefinitionModal word={selectedWord} testament={book.testament} translation={translation} visible={wordModalVisible} onClose={() => setWordModalVisible(false)} />
       {book && crossRefVerse !== null && (
         <CrossRefModal
           book={book}

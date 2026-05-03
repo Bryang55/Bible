@@ -13,25 +13,213 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { lookupWordDefinition, isCommonWord, type StrongEntry } from "@/constants/bible";
+import { lookupWordDefinition, type StrongEntry } from "@/constants/bible";
+import { getRichEntry, type RichEntry } from "@/constants/richLexicon";
 import { useColors } from "@/hooks/useColors";
+
+type ColorsType = ReturnType<typeof useColors>;
 
 const USE_NATIVE_DRIVER = Platform.OS !== "web";
 
 interface Props {
   word: string;
   testament: "OT" | "NT";
+  translation: string;
   visible: boolean;
   onClose: () => void;
 }
 
-export default function WordDefinitionModal({ word, testament, visible, onClose }: Props) {
+function getLang(translation: string): "es" | "pt" | "fr" | "en" {
+  if (["rvr60", "nvi"].includes(translation.toLowerCase())) return "es";
+  if (["acf", "arc"].includes(translation.toLowerCase())) return "pt";
+  if (["lsg", "neg"].includes(translation.toLowerCase())) return "fr";
+  return "en";
+}
+
+function SectionLabel({ label, colors }: { label: string; colors: ColorsType }) {
+  return (
+    <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
+      {label}
+    </Text>
+  );
+}
+
+function HairlineRule({ colors }: { colors: ColorsType }) {
+  return <View style={[styles.rule, { backgroundColor: colors.border }]} />;
+}
+
+// ── Rich entry renderer ────────────────────────────────────────────────────
+
+function RichContent({ rich, basic, lang, colors }: {
+  rich: RichEntry;
+  basic: StrongEntry | null;
+  lang: "en" | "es" | "pt" | "fr";
+  colors: ColorsType;
+}) {
+  const localDefs: string[] | undefined = lang === "es" ? rich.es : lang === "pt" ? rich.pt : lang === "fr" ? rich.fr : undefined;
+  const useDefs = (localDefs && localDefs.length > 0) ? localDefs : rich.meanings;
+  const langLabel = { en: "English", es: "Español", pt: "Português", fr: "Français" }[lang];
+
+  return (
+    <>
+      {/* ── Original script + badge row ── */}
+      <View style={styles.scriptRow}>
+        <Text style={[styles.originalScript, { color: colors.foreground }]}>
+          {rich.script}
+        </Text>
+        <View style={[styles.badge, { borderColor: colors.border }]}>
+          <Text style={[styles.badgeText, { color: colors.mutedForeground }]}>
+            {rich.strongs}
+          </Text>
+        </View>
+      </View>
+
+      {/* ── Transliteration + pronunciation ── */}
+      <Text style={[styles.translit, { color: colors.mutedForeground }]}>
+        {rich.transliteration}
+        {rich.pronunciation ? `  ·  /${rich.pronunciation}/` : ""}
+      </Text>
+
+      {/* ── Meta: POS + language ── */}
+      <Text style={[styles.posMeta, { color: colors.mutedForeground }]}>
+        {rich.pos}  ·  {rich.language}
+      </Text>
+
+      <HairlineRule colors={colors} />
+
+      {/* ── Root breakdown ── */}
+      {rich.root && (
+        <View style={styles.section}>
+          <SectionLabel label="ROOT WORD" colors={colors} />
+          <View style={[styles.rootBox, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+            <Text style={[styles.rootScript, { color: colors.accent }]}>{rich.root}</Text>
+            {rich.rootMeaning && (
+              <Text style={[styles.rootMeaning, { color: colors.foreground }]}>
+                {rich.rootMeaning}
+              </Text>
+            )}
+          </View>
+        </View>
+      )}
+
+      {/* ── Definitions ── */}
+      <View style={styles.section}>
+        <SectionLabel
+          label={lang !== "en" ? `DEFINITIONS  ·  ${langLabel.toUpperCase()}` : "DEFINITIONS"}
+          colors={colors}
+        />
+        {useDefs.map((def, i) => (
+          <View key={i} style={styles.defRow}>
+            <Text style={[styles.defNum, { color: colors.accent }]}>{i + 1}</Text>
+            <Text style={[styles.defText, { color: colors.foreground }]}>{def}</Text>
+          </View>
+        ))}
+      </View>
+
+      <HairlineRule colors={colors} />
+
+      {/* ── Etymology ── */}
+      <View style={styles.section}>
+        <SectionLabel label="ETYMOLOGY & HISTORY" colors={colors} />
+        <Text style={[styles.etym, { color: colors.foreground }]}>{rich.etymology}</Text>
+      </View>
+
+      <HairlineRule colors={colors} />
+
+      {/* ── Usage in Scripture ── */}
+      <View style={styles.section}>
+        <SectionLabel label="USAGE IN SCRIPTURE" colors={colors} />
+        <Text style={[styles.usage, { color: colors.foreground }]}>{rich.usageNote}</Text>
+      </View>
+
+      {/* ── Related words ── */}
+      {rich.related && (
+        <>
+          <HairlineRule colors={colors} />
+          <View style={styles.section}>
+            <SectionLabel label="RELATED WORDS" colors={colors} />
+            <Text style={[styles.related, { color: colors.mutedForeground }]}>{rich.related}</Text>
+          </View>
+        </>
+      )}
+
+      {/* ── English definitions side-by-side if currently showing non-English ── */}
+      {lang !== "en" && rich.meanings.length > 0 && (
+        <>
+          <HairlineRule colors={colors} />
+          <View style={styles.section}>
+            <SectionLabel label="ENGLISH DEFINITIONS" colors={colors} />
+            {rich.meanings.map((def, i) => (
+              <View key={i} style={styles.defRow}>
+                <Text style={[styles.defNum, { color: colors.mutedForeground }]}>{i + 1}</Text>
+                <Text style={[styles.defTextMuted, { color: colors.mutedForeground }]}>{def}</Text>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+    </>
+  );
+}
+
+// ── Basic (non-rich) entry renderer ───────────────────────────────────────
+
+function BasicContent({ entry, testament, colors }: {
+  entry: StrongEntry;
+  testament: "OT" | "NT";
+  colors: ColorsType;
+}) {
+  const languageLabel = testament === "NT" ? "Greek" : "Hebrew";
+  // Parse semicolons into multiple senses
+  const senses = entry.definition.split(";").map(s => s.trim()).filter(Boolean);
+
+  return (
+    <>
+      {/* ── Meta row ── */}
+      <View style={styles.metaRowBasic}>
+        <View style={[styles.badge, { borderColor: colors.border }]}>
+          <Text style={[styles.badgeText, { color: colors.mutedForeground }]}>{entry.number}</Text>
+        </View>
+        <Text style={[styles.posBasic, { color: colors.mutedForeground }]}>{entry.pos}  ·  {languageLabel}</Text>
+      </View>
+
+      <Text style={[styles.translitBasic, { color: colors.foreground }]}>{entry.transliteration}</Text>
+
+      <HairlineRule colors={colors} />
+
+      {/* ── Definitions ── */}
+      <View style={styles.section}>
+        <SectionLabel label="DEFINITIONS" colors={colors} />
+        {senses.map((sense, i) => (
+          <View key={i} style={styles.defRow}>
+            <Text style={[styles.defNum, { color: colors.accent }]}>{i + 1}</Text>
+            <Text style={[styles.defText, { color: colors.foreground }]}>{sense}</Text>
+          </View>
+        ))}
+      </View>
+
+      <View style={[styles.noRichNotice, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+        <Feather name="book-open" size={13} color={colors.mutedForeground} />
+        <Text style={[styles.noRichText, { color: colors.mutedForeground }]}>
+          Extended etymology available for key theological terms
+        </Text>
+      </View>
+    </>
+  );
+}
+
+// ── Main modal ─────────────────────────────────────────────────────────────
+
+export default function WordDefinitionModal({ word, testament, translation, visible, onClose }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const slideAnim = React.useRef(new Animated.Value(400)).current;
+  const slideAnim = React.useRef(new Animated.Value(600)).current;
+  const lang = getLang(translation);
 
-  const entry: StrongEntry | null = lookupWordDefinition(word, testament);
-  const common = isCommonWord(word);
+  const rich: RichEntry | null = getRichEntry(word, testament);
+  const basic: StrongEntry | null = lookupWordDefinition(word, testament);
+  const languageLabel = testament === "NT" ? "Greek" : "Hebrew";
+  const langLabel = { en: "English", es: "Español", pt: "Português", fr: "Français" }[lang];
 
   useEffect(() => {
     if (visible) {
@@ -39,19 +227,19 @@ export default function WordDefinitionModal({ word, testament, visible, onClose 
       Animated.spring(slideAnim, {
         toValue: 0,
         useNativeDriver: USE_NATIVE_DRIVER,
-        tension: 75,
-        friction: 11,
+        tension: 65,
+        friction: 10,
       }).start();
     } else {
       Animated.timing(slideAnim, {
-        toValue: 400,
-        duration: 200,
+        toValue: 600,
+        duration: 220,
         useNativeDriver: USE_NATIVE_DRIVER,
       }).start();
     }
   }, [visible, slideAnim]);
 
-  const languageLabel = testament === "NT" ? "Greek" : "Hebrew";
+  const hasContent = rich !== null || basic !== null;
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
@@ -62,63 +250,61 @@ export default function WordDefinitionModal({ word, testament, visible, onClose 
             {
               backgroundColor: colors.background,
               borderColor: colors.border,
-              paddingBottom: insets.bottom + 20,
+              paddingBottom: insets.bottom + 16,
               transform: [{ translateY: slideAnim }],
             },
           ]}
           onStartShouldSetResponder={() => true}
         >
+          {/* ── Drag handle ── */}
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
 
+          {/* ── Header ── */}
           <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.word, { color: colors.foreground }]}>"{word}"</Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.wordTitle, { color: colors.foreground }]}>"{word}"</Text>
               <Text style={[styles.langLine, { color: colors.mutedForeground }]}>
                 {languageLabel} · Strong's Concordance
+                {lang !== "en" ? `  ·  ${langLabel}` : ""}
               </Text>
             </View>
-            <Pressable onPress={onClose} hitSlop={12}>
-              <Feather name="x" size={20} color={colors.mutedForeground} />
+            <Pressable onPress={onClose} hitSlop={14} style={styles.closeBtn}>
+              <Feather name="x" size={18} color={colors.mutedForeground} />
             </Pressable>
           </View>
 
-          <View style={[styles.rule, { backgroundColor: colors.border }]} />
+          <HairlineRule colors={colors} />
 
-          {entry ? (
-            <ScrollView showsVerticalScrollIndicator={false} style={styles.body}>
-              <View style={styles.metaRow}>
-                <Text style={[styles.strongNum, { color: colors.foreground }]}>{entry.number}</Text>
-                <Text style={[styles.pos, { color: colors.mutedForeground }]}>{entry.pos}</Text>
-              </View>
-              <Text style={[styles.translit, { color: colors.foreground }]}>{entry.transliteration}</Text>
-              <View style={[styles.rule, { backgroundColor: colors.border, marginTop: 16, marginBottom: 16 }]} />
-              <Text style={[styles.defLabel, { color: colors.mutedForeground }]}>Definition</Text>
-              <Text style={[styles.definition, { color: colors.foreground }]}>{entry.definition}</Text>
+          {/* ── Body ── */}
+          {hasContent ? (
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              style={styles.body}
+              contentContainerStyle={styles.bodyContent}
+            >
+              {rich ? (
+                <RichContent rich={rich} basic={basic} lang={lang} colors={colors} />
+              ) : (
+                <BasicContent entry={basic!} testament={testament} colors={colors} />
+              )}
+              {/* bottom spacer */}
+              <View style={{ height: 20 }} />
             </ScrollView>
-          ) : common ? (
-            <View style={styles.noEntry}>
-              <Text style={[styles.noEntryTitle, { color: colors.foreground }]}>Common grammatical word</Text>
-              <Text style={[styles.noEntryText, { color: colors.mutedForeground }]}>
-                This word is a common article, preposition, or conjunction that appears
-                thousands of times and carries basic structural meaning. Try long-pressing a
-                noun, verb, or adjective for a Strong's definition.
-              </Text>
-            </View>
           ) : (
             <View style={styles.noEntry}>
+              <Feather name="search" size={28} color={colors.mutedForeground} style={{ marginBottom: 12 }} />
               <Text style={[styles.noEntryTitle, { color: colors.foreground }]}>Not in dictionary</Text>
               <Text style={[styles.noEntryText, { color: colors.mutedForeground }]}>
-                "{word}" isn't in the built-in Strong's index yet. Try words like{" "}
-                {testament === "NT"
-                  ? "God, Lord, Jesus, faith, love, grace, word, spirit, light, truth."
-                  : "God, Lord, created, beginning, holy, mercy, spirit, heart, covenant."}
+                "{word}" isn't in the built-in Strong's index yet.{"\n"}Try long-pressing nouns, verbs, or adjectives for definitions.
               </Text>
             </View>
           )}
 
+          {/* ── Footer ── */}
           <View style={[styles.footer, { borderTopColor: colors.border }]}>
             <Text style={[styles.footerText, { color: colors.mutedForeground }]}>
-              Strong's · {languageLabel} {testament === "NT" ? "NT" : "OT"} Lexicon
+              Strong's · {languageLabel} {testament} Lexicon
+              {rich ? "  ·  Extended Scholarly Edition" : ""}
             </Text>
           </View>
         </Animated.View>
@@ -130,7 +316,7 @@ export default function WordDefinitionModal({ word, testament, visible, onClose 
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
+    backgroundColor: "rgba(0,0,0,0.45)",
     justifyContent: "flex-end",
   },
   sheet: {
@@ -139,8 +325,10 @@ const styles = StyleSheet.create({
     borderRightWidth: StyleSheet.hairlineWidth,
     paddingTop: 12,
     paddingHorizontal: 24,
-    maxHeight: "70%",
-    ...(Platform.OS === "web" ? { maxWidth: 480, alignSelf: "center", width: "100%" } : {}),
+    maxHeight: "88%",
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
+    ...(Platform.OS === "web" ? { maxWidth: 520, alignSelf: "center", width: "100%" } : {}),
   },
   handle: {
     width: 36,
@@ -153,26 +341,201 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    marginBottom: 16,
+    marginBottom: 14,
     gap: 12,
   },
-  word: { fontSize: 24, fontFamily: "Inter_700Bold", marginBottom: 4 },
-  langLine: { fontSize: 12, fontFamily: "Inter_400Regular", letterSpacing: 0.3 },
-  rule: { height: StyleSheet.hairlineWidth },
-  body: { marginTop: 16 },
-  metaRow: { flexDirection: "row", alignItems: "baseline", gap: 12, marginBottom: 4 },
-  strongNum: { fontSize: 18, fontFamily: "Inter_700Bold" },
-  pos: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  translit: { fontSize: 16, fontFamily: "Inter_400Regular", fontStyle: "italic", marginBottom: 4 },
-  defLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", letterSpacing: 1.2, textTransform: "uppercase", marginBottom: 8 },
-  definition: { fontSize: 16, fontFamily: "Inter_400Regular", lineHeight: 26, marginBottom: 16 },
-  noEntry: { paddingVertical: 20, gap: 10 },
-  noEntryTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  noEntryText: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 22 },
-  footer: {
-    paddingTop: 14,
+  wordTitle: {
+    fontSize: 22,
+    fontFamily: "Lora_700Bold",
+    lineHeight: 28,
+  },
+  langLine: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    letterSpacing: 0.4,
+  },
+  closeBtn: {
+    paddingTop: 3,
+  },
+  rule: {
+    height: StyleSheet.hairlineWidth,
+  },
+  body: {
+    marginTop: 0,
+  },
+  bodyContent: {
+    paddingTop: 18,
+    gap: 0,
+  },
+
+  // ── Rich content ──
+  scriptRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 6,
+  },
+  originalScript: {
+    fontSize: 34,
+    fontFamily: "Lora_700Bold",
+    lineHeight: 42,
+    letterSpacing: 1,
+  },
+  badge: {
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 2,
+  },
+  badgeText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 0.8,
+  },
+  translit: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    fontStyle: "italic",
+    marginBottom: 4,
+  },
+  posMeta: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    letterSpacing: 0.3,
+    marginBottom: 16,
+  },
+  section: {
+    marginBottom: 18,
+    marginTop: 16,
+    gap: 8,
+  },
+  sectionLabel: {
+    fontSize: 9,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    marginBottom: 2,
+  },
+  rootBox: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 2,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    gap: 4,
+  },
+  rootScript: {
+    fontSize: 20,
+    fontFamily: "Lora_700Bold",
+    letterSpacing: 0.5,
+  },
+  rootMeaning: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 20,
+    fontStyle: "italic",
+  },
+  defRow: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "flex-start",
+  },
+  defNum: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    lineHeight: 22,
+    minWidth: 14,
+    textAlign: "right",
+  },
+  defText: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 24,
+  },
+  defTextMuted: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 21,
+  },
+  etym: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 23,
+  },
+  usage: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 23,
+  },
+  related: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 21,
+    fontStyle: "italic",
+  },
+
+  // ── Basic content ──
+  metaRowBasic: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 6,
+    marginTop: 4,
+  },
+  posBasic: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    letterSpacing: 0.2,
+  },
+  translitBasic: {
+    fontSize: 20,
+    fontFamily: "Lora_700Bold",
+    fontStyle: "italic",
+    marginBottom: 16,
+  },
+  noRichNotice: {
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 2,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     marginTop: 8,
+  },
+  noRichText: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    flex: 1,
+    lineHeight: 18,
+  },
+
+  // ── No entry ──
+  noEntry: {
+    paddingVertical: 32,
+    alignItems: "center",
+    gap: 6,
+  },
+  noEntryTitle: {
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+  },
+  noEntryText: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 22,
+    textAlign: "center",
+    paddingHorizontal: 12,
+  },
+  footer: {
+    paddingTop: 12,
+    marginTop: 4,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  footerText: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  footerText: {
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+    letterSpacing: 0.3,
+  },
 });
