@@ -20,6 +20,7 @@ import {
   SWATCH_DOTS,
   useHighlights,
 } from "@/context/HighlightsContext";
+import { useTags } from "@/context/TagsContext";
 import { useColors } from "@/hooks/useColors";
 
 interface Props {
@@ -33,6 +34,7 @@ interface Props {
   onWordTap: (word: string) => void;
   onCrossRef: (verse: number) => void;
   onWatch: (verse: number) => void;
+  onTag: (verse: number, text: string) => void;
 }
 
 const ALL_COLORS: HighlightColor[] = ["yellow", "green", "blue", "pink", "purple"];
@@ -52,18 +54,25 @@ export default function VerseItem({
   onWordTap,
   onCrossRef,
   onWatch,
+  onTag,
 }: Props) {
   const colors = useColors();
   const isDark = useColorScheme() === "dark";
   const { isBookmarked, addBookmark, removeBookmark, getBookmarkId } = useBookmarks();
   const { addHighlight, removeHighlight, getHighlight } = useHighlights();
+  const { isTagged, tags, getTaggedVerse } = useTags();
 
   const [showActions, setShowActions] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
 
-  const bookmarked  = isBookmarked(book.id, chapter, verse);
-  const hasCrossRef = hasCrossRefs(book.id, chapter, verse);
-  const highlight   = getHighlight(book.id, chapter, verse);
+  const bookmarked   = isBookmarked(book.id, chapter, verse);
+  const hasCrossRef  = hasCrossRefs(book.id, chapter, verse);
+  const highlight    = getHighlight(book.id, chapter, verse);
+  const tagged       = isTagged(book.id, chapter, verse);
+  const taggedVerse  = tagged ? getTaggedVerse(book.id, chapter, verse) : undefined;
+  const firstTagColor = taggedVerse
+    ? (tags.find(t => t.id === taggedVerse.tags[0])?.color ?? colors.accent)
+    : undefined;
 
   const isOriginalLang = translation === "greek" || translation === "hebrew" || translation === "lxx";
 
@@ -108,6 +117,13 @@ export default function VerseItem({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onWatch(verse);
   }, [verse, onWatch]);
+
+  const handleTag = useCallback(() => {
+    setShowActions(false);
+    setShowColorPicker(false);
+    Haptics.selectionAsync();
+    onTag(verse, text);
+  }, [verse, text, onTag]);
 
   const handleHighlightBtn = useCallback(() => {
     Haptics.selectionAsync();
@@ -170,7 +186,12 @@ export default function VerseItem({
       ]}
     >
       <View style={styles.row}>
-        <Text style={verseNumStyle}>{verse}</Text>
+        <View style={styles.verseNumWrap}>
+          <Text style={verseNumStyle}>{verse}</Text>
+          {tagged && firstTagColor && (
+            <View style={[styles.tagDot, { backgroundColor: firstTagColor }]} />
+          )}
+        </View>
 
         <View style={styles.wordsWrap}>
           {tokens.map((token, i) => {
@@ -244,6 +265,15 @@ export default function VerseItem({
 
           <Text style={[styles.actionSep, { color: colors.border }]}>|</Text>
 
+          <Pressable onPress={handleTag} style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}>
+            <Feather name="tag" size={13} color={tagged ? colors.accent : colors.mutedForeground} />
+            <Text style={[styles.actionText, { color: colors.foreground }]}>
+              {tagged ? "Tagged" : "Tag"}
+            </Text>
+          </Pressable>
+
+          <Text style={[styles.actionSep, { color: colors.border }]}>|</Text>
+
           <Pressable onPress={handleCrossRef} style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}>
             <Feather name="git-branch" size={13} color={hasCrossRef ? colors.accent : colors.mutedForeground} />
             <Text style={[styles.actionText, { color: hasCrossRef ? colors.foreground : colors.mutedForeground }]}>
@@ -312,6 +342,16 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "flex-start",
+  },
+  verseNumWrap: {
+    alignItems: "center",
+    gap: 3,
+  },
+  tagDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    marginTop: 1,
   },
   wordsWrap: {
     flex: 1,

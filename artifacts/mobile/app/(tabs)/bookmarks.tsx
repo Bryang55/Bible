@@ -8,6 +8,7 @@ import {
   Platform,
   Pressable,
   SectionList,
+  ScrollView,
   StyleSheet,
   Text,
   useColorScheme,
@@ -24,11 +25,12 @@ import {
   useHighlights,
 } from "@/context/HighlightsContext";
 import { type Bookmark, useBookmarks } from "@/context/BookmarksContext";
+import { type Tag, type TaggedVerse, useTags } from "@/context/TagsContext";
 import { useColors } from "@/hooks/useColors";
 import { fetchVerse } from "@/services/bibleApi";
 
 // ── Segment ───────────────────────────────────────────────────────────────────
-type Segment = "bookmarks" | "highlights";
+type Segment = "bookmarks" | "highlights" | "collections";
 type Testament = "All" | "OT" | "NT";
 
 // ── Grouping helpers ──────────────────────────────────────────────────────────
@@ -65,31 +67,20 @@ function groupHighlights(items: Highlight[], colorFilter: HighlightColor | "all"
     });
 }
 
-// ── Highlight row (lazy verse text) ──────────────────────────────────────────
+// ── Highlight row ─────────────────────────────────────────────────────────────
 function HighlightRow({
-  item,
-  onRemove,
-  onPress,
-}: {
-  item: Highlight;
-  onRemove: () => void;
-  onPress: () => void;
-}) {
+  item, onRemove, onPress,
+}: { item: Highlight; onRemove: () => void; onPress: () => void }) {
   const colors = useColors();
-  const scheme = useColorScheme();
-  const isDark = scheme === "dark";
+  const isDark = useColorScheme() === "dark";
   const [verseText, setVerseText] = useState<string | null>(null);
   const dotColor = SWATCH_DOTS[item.color];
-  const bgColor = isDark
-    ? HIGHLIGHT_SWATCHES[item.color].dark
-    : HIGHLIGHT_SWATCHES[item.color].light;
+  const bgColor = isDark ? HIGHLIGHT_SWATCHES[item.color].dark : HIGHLIGHT_SWATCHES[item.color].light;
   const book = BOOKS.find(b => b.id === item.bookId);
 
   useEffect(() => {
     if (!book) return;
-    fetchVerse(book.apiName, item.chapter, item.verse, "kjv").then(t => {
-      if (t) setVerseText(t);
-    });
+    fetchVerse(book.apiName, item.chapter, item.verse, "kjv").then(t => { if (t) setVerseText(t); });
   }, [item.bookId, item.chapter, item.verse]);
 
   return (
@@ -108,9 +99,7 @@ function HighlightRow({
           </Pressable>
         </View>
         {verseText ? (
-          <Text style={[styles.hlText, { color: colors.foreground }]} numberOfLines={2}>
-            {verseText}
-          </Text>
+          <Text style={[styles.hlText, { color: colors.foreground }]} numberOfLines={2}>{verseText}</Text>
         ) : (
           <View style={[styles.hlTextPlaceholder, { backgroundColor: dotColor + "40" }]} />
         )}
@@ -121,14 +110,8 @@ function HighlightRow({
 
 // ── Bookmark row ──────────────────────────────────────────────────────────────
 function BookmarkRow({
-  item,
-  onDelete,
-  onPress,
-}: {
-  item: Bookmark;
-  onDelete: () => void;
-  onPress: () => void;
-}) {
+  item, onDelete, onPress,
+}: { item: Bookmark; onDelete: () => void; onPress: () => void }) {
   const colors = useColors();
   const book = BOOKS.find(b => b.id === item.bookId);
   const barColor = book?.testament === "OT" ? colors.otColor : colors.ntColor;
@@ -169,16 +152,73 @@ function BookmarkRow({
   );
 }
 
-// ── Section header ────────────────────────────────────────────────────────────
-function SectionHeader({
-  title,
-  testament,
-  count,
+// ── Collection verse row ──────────────────────────────────────────────────────
+function CollectionVerseRow({
+  item,
+  tagColor,
+  onRemove,
+  onPress,
 }: {
-  title: string;
-  testament: "OT" | "NT";
-  count: number;
+  item: TaggedVerse;
+  tagColor: string;
+  onRemove: () => void;
+  onPress: () => void;
 }) {
+  const colors = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.cvRow,
+        { backgroundColor: colors.card, opacity: pressed ? 0.75 : 1 },
+      ]}
+    >
+      <View style={[styles.cvBar, { backgroundColor: tagColor }]} />
+      <View style={styles.cvContent}>
+        <View style={styles.cvTopRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.cvRef, { color: colors.foreground }]}>
+              {item.bookName}{"  "}{item.chapter}:{item.verse}
+            </Text>
+            <Text style={[styles.cvTrans, { color: colors.mutedForeground }]}>
+              {item.translation.toUpperCase()}
+            </Text>
+          </View>
+          <Pressable onPress={onRemove} hitSlop={12} style={styles.removeBtn}>
+            <Feather name="x" size={14} color={colors.mutedForeground} />
+          </Pressable>
+        </View>
+        <Text style={[styles.cvText, { color: colors.mutedForeground }]} numberOfLines={3}>
+          {item.verseText}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+// ── Collection section header ─────────────────────────────────────────────────
+function CollectionHeader({
+  tag,
+  count,
+  onDelete,
+}: { tag: Tag; count: number; onDelete: () => void }) {
+  const colors = useColors();
+  return (
+    <View style={[styles.collHeader, { backgroundColor: colors.background, borderBottomColor: colors.border }]}>
+      <View style={[styles.collColorDot, { backgroundColor: tag.color }]} />
+      <Text style={[styles.collHeaderName, { color: colors.foreground }]}>{tag.name}</Text>
+      <View style={[styles.collCountBadge, { backgroundColor: tag.color + "20" }]}>
+        <Text style={[styles.collCountText, { color: tag.color }]}>{count}</Text>
+      </View>
+      <Pressable onPress={onDelete} hitSlop={12} style={{ paddingLeft: 8 }}>
+        <Feather name="trash-2" size={14} color={colors.mutedForeground} />
+      </Pressable>
+    </View>
+  );
+}
+
+// ── Section header (bookmarks / highlights) ───────────────────────────────────
+function SectionHeader({ title, testament, count }: { title: string; testament: "OT" | "NT"; count: number }) {
   const colors = useColors();
   const badgeBg = testament === "NT" ? colors.accent + "22" : colors.muted;
   const badgeFg = testament === "NT" ? colors.accent : colors.mutedForeground;
@@ -193,7 +233,6 @@ function SectionHeader({
   );
 }
 
-// ── Color dot for filter row ──────────────────────────────────────────────────
 const COLOR_KEYS: HighlightColor[] = ["yellow", "green", "blue", "pink", "purple"];
 const COLOR_LABELS: Record<HighlightColor, string> = {
   yellow: "Yellow", green: "Green", blue: "Blue", pink: "Pink", purple: "Purple",
@@ -208,12 +247,12 @@ export default function BookmarksScreen() {
 
   const { bookmarks, removeBookmark } = useBookmarks();
   const { highlights, removeHighlight } = useHighlights();
+  const { tags, taggedVerses, removeTag, removeTaggedVerse } = useTags();
 
   const [segment, setSegment] = useState<Segment>("bookmarks");
   const [testamentFilter, setTestamentFilter] = useState<Testament>("All");
   const [colorFilter, setColorFilter] = useState<HighlightColor | "all">("all");
 
-  // Sliding indicator for segment
   const slideAnim = useRef(new Animated.Value(0)).current;
   const segmentRef = useRef<Segment>("bookmarks");
 
@@ -222,8 +261,9 @@ export default function BookmarksScreen() {
     segmentRef.current = s;
     Haptics.selectionAsync();
     setSegment(s);
+    const toValue = s === "bookmarks" ? 0 : s === "highlights" ? 1 : 2;
     Animated.spring(slideAnim, {
-      toValue: s === "bookmarks" ? 0 : 1,
+      toValue,
       useNativeDriver: Platform.OS !== "web",
       tension: 200,
       friction: 22,
@@ -233,8 +273,9 @@ export default function BookmarksScreen() {
   const bmSections = groupBookmarks(bookmarks, testamentFilter);
   const hlSections = groupHighlights(highlights, colorFilter);
 
-  const totalBm = bookmarks.length;
-  const totalHl = highlights.length;
+  const totalBm  = bookmarks.length;
+  const totalHl  = highlights.length;
+  const totalCol = tags.length;
 
   const handleDeleteBookmark = (id: string) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -252,13 +293,28 @@ export default function BookmarksScreen() {
     ]);
   };
 
+  const handleDeleteCollection = (tag: Tag) => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    Alert.alert(
+      `Delete "${tag.name}"?`,
+      "This will delete the collection and untag all its verses.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: () => removeTag(tag.id) },
+      ]
+    );
+  };
+
   const goToVerse = (bookId: number, bookName: string, chapter: number) => {
     Haptics.selectionAsync();
     router.push({ pathname: "/reader", params: { bookId: String(bookId), bookName, chapter: String(chapter) } });
   };
 
-  // Segment pill width (half minus padding)
-  const PILL_OFFSET = slideAnim.interpolate({ inputRange: [0, 1], outputRange: ["0%", "50%"] });
+  const PILL_WIDTH = "33.33%";
+  const PILL_OFFSET = slideAnim.interpolate({
+    inputRange: [0, 1, 2],
+    outputRange: ["0%", "33.33%", "66.66%"],
+  });
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -266,42 +322,37 @@ export default function BookmarksScreen() {
       <View style={[styles.header, { paddingTop: topPad + 20, borderBottomColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.foreground }]}>Saved</Text>
 
-        {/* Segment selector */}
+        {/* 3-segment selector */}
         <View style={[styles.segmentWrap, { backgroundColor: colors.muted, borderColor: colors.border }]}>
           <Animated.View
             style={[
               styles.segmentPill,
-              { backgroundColor: colors.card, borderColor: colors.border, left: PILL_OFFSET },
+              { backgroundColor: colors.card, borderColor: colors.border, width: PILL_WIDTH, left: PILL_OFFSET },
             ]}
           />
-          <Pressable style={styles.segmentBtn} onPress={() => switchSegment("bookmarks")}>
-            <Feather
-              name="bookmark"
-              size={13}
-              color={segment === "bookmarks" ? colors.foreground : colors.mutedForeground}
-            />
-            <Text style={[
-              styles.segmentLabel,
-              { color: segment === "bookmarks" ? colors.foreground : colors.mutedForeground,
-                fontFamily: segment === "bookmarks" ? "Inter_600SemiBold" : "Inter_400Regular" },
-            ]}>
-              {"  "}Bookmarks{totalBm > 0 ? `  ${totalBm}` : ""}
-            </Text>
-          </Pressable>
-          <Pressable style={styles.segmentBtn} onPress={() => switchSegment("highlights")}>
-            <Feather
-              name="edit-2"
-              size={13}
-              color={segment === "highlights" ? colors.foreground : colors.mutedForeground}
-            />
-            <Text style={[
-              styles.segmentLabel,
-              { color: segment === "highlights" ? colors.foreground : colors.mutedForeground,
-                fontFamily: segment === "highlights" ? "Inter_600SemiBold" : "Inter_400Regular" },
-            ]}>
-              {"  "}Highlights{totalHl > 0 ? `  ${totalHl}` : ""}
-            </Text>
-          </Pressable>
+          {(["bookmarks", "highlights", "collections"] as Segment[]).map((s, i) => {
+            const active = segment === s;
+            const icon: React.ComponentProps<typeof Feather>["name"] =
+              s === "bookmarks" ? "bookmark" : s === "highlights" ? "edit-2" : "tag";
+            const count = s === "bookmarks" ? totalBm : s === "highlights" ? totalHl : totalCol;
+            const label = s === "bookmarks" ? "Saved" : s === "highlights" ? "Highlights" : "Collections";
+            return (
+              <Pressable key={s} style={styles.segmentBtn} onPress={() => switchSegment(s)}>
+                <Feather
+                  name={icon}
+                  size={12}
+                  color={active ? colors.foreground : colors.mutedForeground}
+                />
+                <Text style={[
+                  styles.segmentLabel,
+                  { color: active ? colors.foreground : colors.mutedForeground,
+                    fontFamily: active ? "Inter_600SemiBold" : "Inter_400Regular" },
+                ]}>
+                  {"  "}{label}{count > 0 ? `  ${count}` : ""}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
         {/* Bookmarks: OT/NT filter */}
@@ -343,10 +394,8 @@ export default function BookmarksScreen() {
               onPress={() => { Haptics.selectionAsync(); setColorFilter("all"); }}
               style={[
                 styles.colorChip,
-                {
-                  backgroundColor: colorFilter === "all" ? colors.foreground : colors.muted,
-                  borderColor: colorFilter === "all" ? colors.foreground : colors.border,
-                },
+                { backgroundColor: colorFilter === "all" ? colors.foreground : colors.muted,
+                  borderColor: colorFilter === "all" ? colors.foreground : colors.border },
               ]}
             >
               <Text style={[
@@ -365,11 +414,9 @@ export default function BookmarksScreen() {
                   onPress={() => { Haptics.selectionAsync(); setColorFilter(c); }}
                   style={[
                     styles.colorChip,
-                    {
-                      backgroundColor: active ? dot + "30" : colors.muted,
+                    { backgroundColor: active ? dot + "30" : colors.muted,
                       borderColor: active ? dot : colors.border,
-                      borderWidth: active ? 1.5 : StyleSheet.hairlineWidth,
-                    },
+                      borderWidth: active ? 1.5 : StyleSheet.hairlineWidth },
                   ]}
                 >
                   <View style={[styles.colorDot, { backgroundColor: dot }]} />
@@ -401,21 +448,12 @@ export default function BookmarksScreen() {
               onPress={() => goToVerse(item.bookId, item.bookName, item.chapter)}
             />
           )}
-          ItemSeparatorComponent={() => (
-            <View style={[styles.separator, { backgroundColor: colors.border, marginLeft: 20 }]} />
-          )}
-          SectionSeparatorComponent={() => (
-            <View style={[styles.sectionGap, { backgroundColor: colors.border }]} />
-          )}
+          ItemSeparatorComponent={() => <View style={[styles.separator, { backgroundColor: colors.border, marginLeft: 20 }]} />}
+          SectionSeparatorComponent={() => <View style={[styles.sectionGap, { backgroundColor: colors.border }]} />}
           ListEmptyComponent={
-            <EmptyState
-              icon="bookmark"
-              title="No bookmarks yet"
-              subtitle={testamentFilter === "All"
-                ? "Long-press any verse while reading to save it"
-                : `No ${testamentFilter} bookmarks yet`}
-              colors={colors}
-            />
+            <EmptyState icon="bookmark" title="No bookmarks yet"
+              subtitle={testamentFilter === "All" ? "Tap any verse while reading to save it" : `No ${testamentFilter} bookmarks yet`}
+              colors={colors} />
           }
         />
       )}
@@ -441,34 +479,83 @@ export default function BookmarksScreen() {
               />
             );
           }}
-          ItemSeparatorComponent={() => (
-            <View style={[styles.separator, { backgroundColor: colors.border }]} />
-          )}
-          SectionSeparatorComponent={() => (
-            <View style={[styles.sectionGap, { backgroundColor: colors.border }]} />
-          )}
+          ItemSeparatorComponent={() => <View style={[styles.separator, { backgroundColor: colors.border }]} />}
+          SectionSeparatorComponent={() => <View style={[styles.sectionGap, { backgroundColor: colors.border }]} />}
           ListEmptyComponent={
-            <EmptyState
-              icon="edit-2"
-              title="No highlights yet"
-              subtitle={colorFilter === "all"
-                ? "Long-press any verse while reading to highlight it"
-                : `No ${COLOR_LABELS[colorFilter as HighlightColor]} highlights yet`}
-              colors={colors}
-            />
+            <EmptyState icon="edit-2" title="No highlights yet"
+              subtitle={colorFilter === "all" ? "Tap a verse while reading to highlight it" : `No ${COLOR_LABELS[colorFilter as HighlightColor]} highlights yet`}
+              colors={colors} />
           }
         />
+      )}
+
+      {/* ── Collections list ── */}
+      {segment === "collections" && (
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: botPad, paddingTop: 8 }}
+        >
+          {tags.length === 0 ? (
+            <EmptyState
+              icon="tag"
+              title="No collections yet"
+              subtitle={"Tap any verse while reading, then choose Tag to create a collection"}
+              colors={colors}
+            />
+          ) : (
+            tags.map(tag => {
+              const verses = taggedVerses.filter(v => v.tags.includes(tag.id));
+              return (
+                <View key={tag.id} style={styles.collectionGroup}>
+                  <CollectionHeader
+                    tag={tag}
+                    count={verses.length}
+                    onDelete={() => handleDeleteCollection(tag)}
+                  />
+                  {verses.length === 0 ? (
+                    <Text style={[styles.collEmptyHint, { color: colors.mutedForeground }]}>
+                      No verses in this collection yet
+                    </Text>
+                  ) : (
+                    verses.map((v, idx) => (
+                      <View key={v.id}>
+                        <CollectionVerseRow
+                          item={v}
+                          tagColor={tag.color}
+                          onRemove={() => {
+                            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                            Alert.alert(
+                              "Remove verse?",
+                              `Remove ${v.bookName} ${v.chapter}:${v.verse} from "${tag.name}"?`,
+                              [
+                                { text: "Cancel", style: "cancel" },
+                                {
+                                  text: "Remove", style: "destructive",
+                                  onPress: () => removeTaggedVerse(v.bookId, v.chapter, v.verse),
+                                },
+                              ]
+                            );
+                          }}
+                          onPress={() => goToVerse(v.bookId, v.bookName, v.chapter)}
+                        />
+                        {idx < verses.length - 1 && (
+                          <View style={[styles.separator, { backgroundColor: colors.border, marginLeft: 20 }]} />
+                        )}
+                      </View>
+                    ))
+                  )}
+                  <View style={[styles.sectionGap, { backgroundColor: colors.border }]} />
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
       )}
     </View>
   );
 }
 
-function EmptyState({
-  icon,
-  title,
-  subtitle,
-  colors,
-}: {
+function EmptyState({ icon, title, subtitle, colors }: {
   icon: React.ComponentProps<typeof Feather>["name"];
   title: string;
   subtitle: string;
@@ -505,7 +592,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 3,
     bottom: 3,
-    width: "50%",
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
   },
@@ -517,7 +603,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     zIndex: 1,
   },
-  segmentLabel: { fontSize: 13 },
+  segmentLabel: { fontSize: 11 },
 
   /* OT/NT filter */
   filterRow: { flexDirection: "row", marginTop: 10, gap: 0 },
@@ -525,33 +611,20 @@ const styles = StyleSheet.create({
   filterText: { fontSize: 13, letterSpacing: 0.2 },
 
   /* Color filter */
-  colorFilterRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-    paddingVertical: 10,
-  },
+  colorFilterRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, paddingVertical: 10 },
   colorChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: 5,
+    flexDirection: "row", alignItems: "center",
+    paddingHorizontal: 10, paddingVertical: 5,
+    borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, gap: 5,
   },
   colorDot: { width: 8, height: 8, borderRadius: 4 },
   colorChipLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
 
-  /* Section header */
+  /* Section header (bookmarks/highlights) */
   sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 8,
-    gap: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row", alignItems: "center",
+    paddingHorizontal: 20, paddingTop: 18, paddingBottom: 8,
+    gap: 8, borderBottomWidth: StyleSheet.hairlineWidth,
   },
   sectionTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", flex: 1 },
   testamentBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
@@ -561,36 +634,50 @@ const styles = StyleSheet.create({
   sectionGap: { height: StyleSheet.hairlineWidth },
 
   /* Bookmark row */
-  bmRow: {
-    flexDirection: "row",
-    borderLeftWidth: 0,
-    overflow: "hidden",
-  },
+  bmRow: { flexDirection: "row", overflow: "hidden" },
   bmBar: { width: 3 },
   bmContent: { flex: 1, paddingHorizontal: 16, paddingVertical: 14, gap: 6 },
   bmTopRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   bmRef: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   bmTrans: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 1 },
   bmText: { fontSize: 14, fontFamily: "Lora_400Regular", lineHeight: 22 },
-  noteRow: {
-    borderLeftWidth: 2,
-    paddingLeft: 10,
-    marginTop: 2,
-  },
+  noteRow: { borderLeftWidth: 2, paddingLeft: 10, marginTop: 2 },
   noteText: { fontSize: 13, fontFamily: "Inter_400Regular_Italic", lineHeight: 19 },
   removeBtn: { padding: 2 },
 
   /* Highlight row */
-  hlRow: {
-    flexDirection: "row",
-    overflow: "hidden",
-  },
+  hlRow: { flexDirection: "row", overflow: "hidden" },
   hlBar: { width: 3 },
   hlContent: { flex: 1, paddingHorizontal: 16, paddingVertical: 12, gap: 6 },
   hlTopRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   hlRef: { fontSize: 14, fontFamily: "Inter_600SemiBold", flex: 1 },
   hlText: { fontSize: 14, fontFamily: "Lora_400Regular", lineHeight: 22 },
   hlTextPlaceholder: { height: 14, borderRadius: 4, width: "70%" },
+
+  /* Collection group */
+  collectionGroup: {},
+  collHeader: {
+    flexDirection: "row", alignItems: "center",
+    paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10,
+    gap: 8, borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  collColorDot: { width: 12, height: 12, borderRadius: 6 },
+  collHeaderName: { fontSize: 15, fontFamily: "Inter_600SemiBold", flex: 1 },
+  collCountBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
+  collCountText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  collEmptyHint: {
+    fontSize: 13, fontFamily: "Inter_400Regular_Italic",
+    paddingHorizontal: 20, paddingVertical: 14,
+  },
+
+  /* Collection verse row */
+  cvRow: { flexDirection: "row", overflow: "hidden" },
+  cvBar: { width: 3 },
+  cvContent: { flex: 1, paddingHorizontal: 16, paddingVertical: 13, gap: 5 },
+  cvTopRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  cvRef: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  cvTrans: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 1 },
+  cvText: { fontSize: 14, fontFamily: "Lora_400Regular", lineHeight: 22 },
 
   /* Empty */
   empty: { alignItems: "center", paddingTop: 70, gap: 12, paddingHorizontal: 40 },

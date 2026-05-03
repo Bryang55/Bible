@@ -23,6 +23,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { BibleProvider } from "@/context/BibleContext";
 import { BookmarksProvider } from "@/context/BookmarksContext";
 import { HighlightsProvider } from "@/context/HighlightsContext";
+import { TagsProvider } from "@/context/TagsContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -75,11 +76,13 @@ export default function RootLayout() {
           <BibleProvider>
             <BookmarksProvider>
               <HighlightsProvider>
+              <TagsProvider>
                 <GestureHandlerRootView style={{ flex: 1 }}>
                   <KeyboardProvider>
                     <RootLayoutNav />
                   </KeyboardProvider>
                 </GestureHandlerRootView>
+              </TagsProvider>
               </HighlightsProvider>
             </BookmarksProvider>
           </BibleProvider>

@@ -27,6 +27,7 @@ import { type HighlightColor, HIGHLIGHT_SWATCHES, SWATCH_DOTS, useHighlights } f
 import { fetchChapter, type BibleVerse } from "@/services/bibleApi";
 import BibleVideosModal from "@/components/BibleVideosModal";
 import CrossRefModal from "@/components/CrossRefModal";
+import TagVerseModal from "@/components/TagVerseModal";
 import LanguageModal from "@/components/LanguageModal";
 import VerseItem from "@/components/VerseItem";
 import WordDefinitionModal from "@/components/WordDefinitionModal";
@@ -78,6 +79,7 @@ export default function ReaderScreen() {
   const [crossRefVisible, setCrossRefVisible] = useState(false);
   const [watchVerse, setWatchVerse] = useState<number | null>(null);
   const [watchVisible, setWatchVisible] = useState(false);
+  const [tagModalInfo, setTagModalInfo] = useState<{ verse: number; text: string } | null>(null);
 
   const [immersive, setImmersive] = useState(false);
   const [pagerHeight, setPagerHeight] = useState(Dimensions.get("window").height);
@@ -567,6 +569,7 @@ export default function ReaderScreen() {
                           onWordTap={handleWordTap}
                           onCrossRef={handleCrossRef}
                           onWatch={handleWatch}
+                          onTag={(verseNum, text) => setTagModalInfo({ verse: verseNum, text })}
                         />
                       ))}
                       <PageFooter book={book} ch={ch} translation={translation} colors={colors} />
@@ -668,6 +671,18 @@ export default function ReaderScreen() {
           verse={crossRefVerse}
           visible={crossRefVisible}
           onClose={() => setCrossRefVisible(false)}
+        />
+      )}
+      {book && tagModalInfo !== null && (
+        <TagVerseModal
+          visible={tagModalInfo !== null}
+          bookId={book.id}
+          bookName={book.name}
+          chapter={localChapter}
+          verse={tagModalInfo.verse}
+          verseText={tagModalInfo.text}
+          translation={translation}
+          onClose={() => setTagModalInfo(null)}
         />
       )}
       {book && watchVerse !== null && (
