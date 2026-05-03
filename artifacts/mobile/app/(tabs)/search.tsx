@@ -294,6 +294,7 @@ export default function SearchScreen() {
         </View>
       ) : (
         <SectionList
+          style={{ flex: 1 }}
           sections={sections}
           keyExtractor={(item, i) => `${item.book_name}-${item.chapter}-${item.verse}-${i}`}
           contentContainerStyle={{ paddingBottom: botPad }}

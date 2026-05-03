@@ -75,7 +75,7 @@ export default function RootLayout() {
           <BibleProvider>
             <BookmarksProvider>
               <HighlightsProvider>
-                <GestureHandlerRootView>
+                <GestureHandlerRootView style={{ flex: 1 }}>
                   <KeyboardProvider>
                     <RootLayoutNav />
                   </KeyboardProvider>

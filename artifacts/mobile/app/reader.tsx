@@ -283,6 +283,7 @@ export default function ReaderScreen() {
             return (
               <View style={[styles.page, { width: SCREEN_WIDTH, backgroundColor: pageBg }]}>
                 <ScrollView
+                  style={styles.pageScroll}
                   showsVerticalScrollIndicator={false}
                   contentContainerStyle={[
                     styles.pageContent,
@@ -745,6 +746,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   pager: { flex: 1 },
   page: { flex: 1 },
+  pageScroll: { flex: 1 },
   pageContent: { flexGrow: 1 },
 
   /* Chapter heading */

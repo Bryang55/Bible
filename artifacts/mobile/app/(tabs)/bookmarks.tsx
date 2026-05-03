@@ -386,6 +386,7 @@ export default function BookmarksScreen() {
       {/* ── Bookmarks list ── */}
       {segment === "bookmarks" && (
         <SectionList
+          style={{ flex: 1 }}
           sections={bmSections}
           keyExtractor={item => item.id}
           contentContainerStyle={{ paddingBottom: botPad, paddingTop: 8 }}
@@ -422,6 +423,7 @@ export default function BookmarksScreen() {
       {/* ── Highlights list ── */}
       {segment === "highlights" && (
         <SectionList
+          style={{ flex: 1 }}
           sections={hlSections}
           keyExtractor={item => item.id}
           contentContainerStyle={{ paddingBottom: botPad, paddingTop: 8 }}
