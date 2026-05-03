@@ -41,7 +41,12 @@ export default function ReaderScreen() {
     bookId: string; bookName: string; chapter: string;
   }>();
 
-  const { translation, fontSize: fontSizeKey, setLastRead, addToRecent } = useBible();
+  const { translation, fontSize: fontSizeKey, setFontSize, setLastRead, addToRecent } = useBible();
+
+  const SIZES: import("@/context/BibleContext").FontSize[] = ["small", "medium", "large", "xlarge"];
+  const sizeIndex = SIZES.indexOf(fontSizeKey);
+  const stepDown = () => { if (sizeIndex > 0) { Haptics.selectionAsync(); setFontSize(SIZES[sizeIndex - 1]); } };
+  const stepUp   = () => { if (sizeIndex < SIZES.length - 1) { Haptics.selectionAsync(); setFontSize(SIZES[sizeIndex + 1]); } };
 
   const bookIdNum = Number(bookId);
   const initialChapter = Number(chapterParam);
@@ -187,6 +192,26 @@ export default function ReaderScreen() {
               <Text style={[styles.headerTrans, { color: colors.mutedForeground }]}>
                 {translation.toUpperCase()}
               </Text>
+
+              {/* Font size controls */}
+              <View style={styles.fontSizeControl}>
+                <Pressable
+                  onPress={stepDown}
+                  hitSlop={8}
+                  style={({ pressed }) => [{ opacity: pressed || sizeIndex === 0 ? 0.35 : 1 }]}
+                >
+                  <Text style={[styles.fontSizeBtn, { color: colors.foreground, fontSize: 13 }]}>A</Text>
+                </Pressable>
+                <View style={[styles.fontSizeDivider, { backgroundColor: colors.border }]} />
+                <Pressable
+                  onPress={stepUp}
+                  hitSlop={8}
+                  style={({ pressed }) => [{ opacity: pressed || sizeIndex === SIZES.length - 1 ? 0.35 : 1 }]}
+                >
+                  <Text style={[styles.fontSizeBtn, { color: colors.foreground, fontSize: 18 }]}>A</Text>
+                </Pressable>
+              </View>
+
               <Pressable
                 onPress={toggleParallel}
                 hitSlop={10}
@@ -499,6 +524,9 @@ const styles = StyleSheet.create({
   /* Header */
   headerRight: { flexDirection: "row", alignItems: "center", gap: 14 },
   headerTrans: { fontSize: 12, fontFamily: "Inter_400Regular", letterSpacing: 1 },
+  fontSizeControl: { flexDirection: "row", alignItems: "center", gap: 0, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(128,128,128,0.35)", borderRadius: 4, overflow: "hidden" },
+  fontSizeBtn: { fontFamily: "Inter_600SemiBold", lineHeight: 22, paddingHorizontal: 7 },
+  fontSizeDivider: { width: StyleSheet.hairlineWidth, height: 18 },
 
   /* Nav bar */
   navBar: { flexDirection: "row", alignItems: "center", paddingHorizontal: 24, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
