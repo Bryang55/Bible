@@ -99,9 +99,9 @@ export default function ReaderScreen() {
     });
   }, [hintOpacity]);
 
-  const handleChapterDoubleTap = useCallback(() => {
+  const handlePageDoubleTap = useCallback(() => {
     const now = Date.now();
-    if (now - lastTapRef.current < 350) {
+    if (now - lastTapRef.current < 500) {
       lastTapRef.current = 0;
       toggleImmersive();
     } else {
@@ -326,11 +326,13 @@ export default function ReaderScreen() {
                     { paddingBottom: (Platform.OS === "web" ? 34 : insets.bottom) + (immersive ? 40 : 80) },
                   ]}
                 >
-                  {/* ── Chapter heading (double-tap → immersive) ── */}
+                  {/* Page-wide double-tap → immersive (fires on empty space; verse Pressables win on verse text) */}
+                  <Pressable onPress={handlePageDoubleTap} style={[styles.pageArea, { minHeight: pagerHeight }]}>
+                  {/* ── Chapter heading ── */}
                   {(() => {
                     const title = getChapterTitle(book.id, ch);
                     return (
-                      <Pressable onPress={handleChapterDoubleTap} style={styles.chapterHeading}>
+                      <View style={styles.chapterHeading}>
                         <Text style={[styles.chapterBook, { color: colors.mutedForeground }]}>
                           {book.name.toUpperCase()}
                         </Text>
@@ -341,7 +343,7 @@ export default function ReaderScreen() {
                           </Text>
                         ) : null}
                         <View style={[styles.headingRule, { backgroundColor: colors.border, marginTop: title ? 14 : 0 }]} />
-                      </Pressable>
+                      </View>
                     );
                   })()}
 
@@ -570,6 +572,7 @@ export default function ReaderScreen() {
                       <PageFooter book={book} ch={ch} translation={translation} colors={colors} />
                     </>
                   )}
+                  </Pressable>
                 </ScrollView>
               </View>
             );
@@ -905,6 +908,9 @@ const styles = StyleSheet.create({
   navCenter: { flexDirection: "row", alignItems: "baseline", gap: 3, paddingHorizontal: 20, paddingBottom: 2 },
   navChapter: { fontSize: 20, fontFamily: "Inter_700Bold" },
   navOf: { fontSize: 12, fontFamily: "Inter_400Regular" },
+
+  /* Page-wide tap area */
+  pageArea: { flexGrow: 1 },
 
   /* Immersive hint */
   immersiveHint: {

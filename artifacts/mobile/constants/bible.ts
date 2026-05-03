@@ -271,14 +271,55 @@ export function getBookByName(name: string): BibleBook | undefined {
 
 export function isCommonWord(word: string): boolean {
   const common = new Set([
-    "the","a","an","and","or","but","in","on","at","to","for","of","with","by","from",
-    "is","was","are","were","be","been","being","have","has","had","do","does","did",
-    "will","would","could","should","may","might","shall","can","must",
+    // Articles
+    "the","a","an",
+    // Coordinating conjunctions
+    "and","or","but","nor","yet","for","so",
+    // Subordinating conjunctions
+    "if","as","than","that","though","although","because","since","unless",
+    "until","while","when","where","whether","lest","after","before",
+    // Prepositions
+    "in","on","at","to","of","with","by","from","into","onto","upon","unto",
+    "against","through","throughout","without","within","above","below","beside",
+    "behind","beyond","toward","towards","over","under","around","along","across",
+    "among","amongst","amid","amidst","during","except","besides","out","up",
+    "about","off","near","between","per","via",
+    // Personal pronouns
     "i","you","he","she","it","we","they","me","him","her","us","them",
-    "my","your","his","its","our","their","this","that","these","those",
-    "not","no","so","as","if","then","than","also","just","up","out","into","about",
-    "all","who","which","what","when","where","how","there","here",
-    "said","unto","thee","thou","thy","ye","thine","hath","doth","saith","art",
+    "myself","yourself","himself","herself","itself","ourselves","themselves",
+    // Possessives
+    "my","your","his","its","our","their","mine","yours","hers","ours","theirs",
+    // Demonstratives & determiners
+    "this","that","these","those","such","same","other","another","each","every",
+    "either","neither","both","all","any","some","few","many","much","more",
+    "most","less","least",
+    // Relative / interrogative
+    "who","whom","whose","which","what","why","how",
+    // Auxiliary verbs
+    "is","are","was","were","be","been","being",
+    "have","has","had",
+    "do","does","did",
+    "will","would","could","should","may","might","shall","can","must",
+    // Adverbs / qualifiers
+    "not","no","also","so","very","too","just","only","even","then","there",
+    "here","now","again","already","always","never","often","still","ever",
+    "thus","therefore","moreover","nevertheless","notwithstanding","howbeit",
+    "indeed","truly","verily","nay","yea",
+    // KJV archaic pronouns / auxiliaries
+    "thee","thou","thy","ye","thine",
+    "hath","doth","saith","art","wilt","wouldst","couldst","shouldst","canst",
+    "goeth","cometh","maketh","taketh","giveth","sitteth","standeth","walketh",
+    "speaketh","sitteth","dwelleth","reigneth","liveth","doeth",
+    // KJV connectives / particles
+    "thereof","therein","thereto","herein","hereby","wherein","whereby",
+    "hereafter","thereafter","thereunto","hereof","hereto","therewith",
+    "wherefore","whereunto","whoso","whosoever","whatsoever","inasmuch",
+    // Ordinals (non-theological)
+    "first","second","third","fourth","fifth","sixth","seventh",
+    // Common number words
+    "one","two","three",
+    // Basic linking words
+    "said","unto","lo","behold","now","then","also","but","yet","even",
   ]);
   return common.has(word.toLowerCase().replace(/[^a-z]/g, ""));
 }

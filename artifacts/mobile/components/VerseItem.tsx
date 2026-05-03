@@ -187,7 +187,7 @@ export default function VerseItem({
               <Pressable
                 key={i}
                 onLongPress={() => {
-                  if (clean.length < 2) return;
+                  if (clean.length < 2 || isCommonWord(clean)) return;
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   onWordTap(clean);
                 }}
