@@ -4,6 +4,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Dimensions,
   FlatList,
   Modal,
@@ -77,6 +78,36 @@ export default function ReaderScreen() {
   const [crossRefVisible, setCrossRefVisible] = useState(false);
   const [watchVerse, setWatchVerse] = useState<number | null>(null);
   const [watchVisible, setWatchVisible] = useState(false);
+
+  const [immersive, setImmersive] = useState(false);
+  const [pagerHeight, setPagerHeight] = useState(Dimensions.get("window").height);
+  const lastTapRef = useRef<number>(0);
+  const hintOpacity = useRef(new Animated.Value(0)).current;
+
+  const toggleImmersive = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setImmersive((prev) => {
+      const next = !prev;
+      if (next) {
+        hintOpacity.setValue(1);
+        Animated.sequence([
+          Animated.delay(1200),
+          Animated.timing(hintOpacity, { toValue: 0, duration: 600, useNativeDriver: Platform.OS !== "web" }),
+        ]).start();
+      }
+      return next;
+    });
+  }, [hintOpacity]);
+
+  const handleChapterDoubleTap = useCallback(() => {
+    const now = Date.now();
+    if (now - lastTapRef.current < 350) {
+      lastTapRef.current = 0;
+      toggleImmersive();
+    } else {
+      lastTapRef.current = now;
+    }
+  }, [toggleImmersive]);
 
   const pagerRef = useRef<FlatList<number>>(null);
   const isTransitioningRef = useRef(false);
@@ -216,6 +247,7 @@ export default function ReaderScreen() {
       <Stack.Screen
         options={{
           title: book.name,
+          headerShown: !immersive,
           headerBackTitle: "Back",
           headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.foreground,
@@ -256,7 +288,10 @@ export default function ReaderScreen() {
         }}
       />
 
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View
+        style={[styles.container, { backgroundColor: colors.background }]}
+        onLayout={(e) => setPagerHeight(e.nativeEvent.layout.height)}
+      >
         <FlatList
           ref={pagerRef}
           data={pages}
@@ -281,20 +316,21 @@ export default function ReaderScreen() {
             const isRTL = parallelTransObj?.language === "hebrew";
 
             return (
-              <View style={[styles.page, { width: SCREEN_WIDTH, backgroundColor: pageBg }]}>
+              <View style={{ width: SCREEN_WIDTH, height: pagerHeight, backgroundColor: pageBg }}>
                 <ScrollView
-                  style={styles.pageScroll}
+                  style={{ flex: 1 }}
+                  nestedScrollEnabled
                   showsVerticalScrollIndicator={false}
                   contentContainerStyle={[
                     styles.pageContent,
-                    { paddingBottom: (Platform.OS === "web" ? 34 : insets.bottom) + 80 },
+                    { paddingBottom: (Platform.OS === "web" ? 34 : insets.bottom) + (immersive ? 40 : 80) },
                   ]}
                 >
-                  {/* ── Chapter heading ── */}
+                  {/* ── Chapter heading (double-tap → immersive) ── */}
                   {(() => {
                     const title = getChapterTitle(book.id, ch);
                     return (
-                      <View style={styles.chapterHeading}>
+                      <Pressable onPress={handleChapterDoubleTap} style={styles.chapterHeading}>
                         <Text style={[styles.chapterBook, { color: colors.mutedForeground }]}>
                           {book.name.toUpperCase()}
                         </Text>
@@ -305,7 +341,7 @@ export default function ReaderScreen() {
                           </Text>
                         ) : null}
                         <View style={[styles.headingRule, { backgroundColor: colors.border, marginTop: title ? 14 : 0 }]} />
-                      </View>
+                      </Pressable>
                     );
                   })()}
 
@@ -540,8 +576,18 @@ export default function ReaderScreen() {
           }}
         />
 
+        {/* ── Immersive hint ── */}
+        {immersive && (
+          <Animated.View
+            style={[styles.immersiveHint, { opacity: hintOpacity }]}
+            pointerEvents="none"
+          >
+            <Text style={styles.immersiveHintText}>double-tap chapter heading to exit</Text>
+          </Animated.View>
+        )}
+
         {/* ── Nav bar ── */}
-        <View style={[styles.navBar, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: Platform.OS === "web" ? 16 : insets.bottom }]}>
+        {!immersive && <View style={[styles.navBar, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: Platform.OS === "web" ? 16 : insets.bottom }]}>
           <Pressable
             onPress={() => { if (localChapter > 1) { Haptics.selectionAsync(); setLocalChapter((c) => c - 1); } }}
             disabled={localChapter <= 1}
@@ -571,7 +617,7 @@ export default function ReaderScreen() {
             </Text>
             <Feather name="arrow-right" size={16} color={colors.foreground} />
           </Pressable>
-        </View>
+        </View>}
       </View>
 
       {book && selectedVerse !== null && (
@@ -859,4 +905,21 @@ const styles = StyleSheet.create({
   navCenter: { flexDirection: "row", alignItems: "baseline", gap: 3, paddingHorizontal: 20, paddingBottom: 2 },
   navChapter: { fontSize: 20, fontFamily: "Inter_700Bold" },
   navOf: { fontSize: 12, fontFamily: "Inter_400Regular" },
+
+  /* Immersive hint */
+  immersiveHint: {
+    position: "absolute",
+    bottom: 24,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    zIndex: 10,
+    pointerEvents: "none",
+  } as any,
+  immersiveHintText: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    letterSpacing: 0.5,
+    color: "rgba(128,128,128,0.7)",
+  },
 });
