@@ -18,6 +18,8 @@ import { TRANSLATIONS, type BibleBook, type Translation } from "@/constants/bibl
 import { fetchChapter } from "@/services/bibleApi";
 import { useColors } from "@/hooks/useColors";
 
+const USE_NATIVE_DRIVER = Platform.OS !== "web";
+
 interface Props {
   book: BibleBook;
   chapter: number;
@@ -43,10 +45,10 @@ export default function LanguageModal({ book, chapter, verse, visible, onClose }
 
   useEffect(() => {
     if (visible) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       Animated.spring(slideAnim, {
         toValue: 0,
-        useNativeDriver: true,
+        useNativeDriver: USE_NATIVE_DRIVER,
         tension: 70,
         friction: 12,
       }).start();
@@ -54,8 +56,8 @@ export default function LanguageModal({ book, chapter, verse, visible, onClose }
     } else {
       Animated.timing(slideAnim, {
         toValue: 600,
-        duration: 250,
-        useNativeDriver: true,
+        duration: 220,
+        useNativeDriver: USE_NATIVE_DRIVER,
       }).start();
     }
   }, [visible]);
@@ -66,31 +68,23 @@ export default function LanguageModal({ book, chapter, verse, visible, onClose }
     try {
       const verses = await fetchChapter(book.apiName, chapter, translationId);
       const found = verses.find((v) => v.verse === verse);
-      if (found) {
-        setVerseText(found.text.trim());
-      } else {
-        setVerseText("");
-        setError("Verse not available in this translation.");
-      }
-    } catch (e) {
-      setError("Unable to load this translation. Please check your connection.");
+      setVerseText(found?.text.trim() ?? "");
+      if (!found) setError("Verse not available in this translation.");
+    } catch {
+      setError("Unable to load. Check your connection.");
       setVerseText("");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSelectTranslation = (id: string) => {
+  const handleSelect = (id: string) => {
     Haptics.selectionAsync();
     setSelectedTranslation(id);
     loadVerse(id);
   };
 
   const currentTranslation = availableTranslations.find((t) => t.id === selectedTranslation);
-  const isOriginal = currentTranslation?.isOriginal;
-  const langColor = isOriginal
-    ? (currentTranslation?.language === "hebrew" ? colors.otColor : colors.ntColor)
-    : colors.primary;
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
@@ -99,7 +93,7 @@ export default function LanguageModal({ book, chapter, verse, visible, onClose }
           style={[
             styles.sheet,
             {
-              backgroundColor: colors.card,
+              backgroundColor: colors.background,
               borderColor: colors.border,
               paddingBottom: insets.bottom + 20,
               transform: [{ translateY: slideAnim }],
@@ -110,16 +104,11 @@ export default function LanguageModal({ book, chapter, verse, visible, onClose }
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
 
           <View style={styles.header}>
-            <View>
-              <Text style={[styles.reference, { color: colors.mutedForeground }]}>
-                {book.name} {chapter}:{verse}
-              </Text>
-              <Text style={[styles.title, { color: colors.foreground }]}>
-                Read in Another Language
-              </Text>
-            </View>
+            <Text style={[styles.reference, { color: colors.foreground }]}>
+              {book.name} {chapter}:{verse}
+            </Text>
             <Pressable onPress={onClose} hitSlop={12}>
-              <Feather name="x" size={22} color={colors.mutedForeground} />
+              <Feather name="x" size={20} color={colors.mutedForeground} />
             </Pressable>
           </View>
 
@@ -131,82 +120,42 @@ export default function LanguageModal({ book, chapter, verse, visible, onClose }
           >
             {availableTranslations.map((t: Translation) => {
               const isSelected = selectedTranslation === t.id;
-              const tColor = t.isOriginal
-                ? (t.language === "hebrew" ? colors.otColor : colors.ntColor)
-                : colors.primary;
               return (
                 <Pressable
                   key={t.id}
-                  onPress={() => handleSelectTranslation(t.id)}
+                  onPress={() => handleSelect(t.id)}
                   style={[
                     styles.tab,
-                    {
-                      backgroundColor: isSelected ? tColor : colors.secondary,
-                      borderColor: isSelected ? tColor : colors.border,
-                    },
+                    isSelected && { borderBottomColor: colors.foreground, borderBottomWidth: 1.5 },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.tabShort,
-                      { color: isSelected ? "#fff" : colors.foreground },
-                    ]}
-                  >
+                  <Text style={[styles.tabText, { color: isSelected ? colors.foreground : colors.mutedForeground }]}>
                     {t.short}
                   </Text>
                   {t.isOriginal && (
-                    <View
-                      style={[
-                        styles.originalDot,
-                        { backgroundColor: isSelected ? "rgba(255,255,255,0.6)" : tColor },
-                      ]}
-                    />
+                    <Text style={[styles.tabOriginal, { color: colors.mutedForeground }]}>orig</Text>
                   )}
                 </Pressable>
               );
             })}
           </ScrollView>
 
-          <View
-            style={[
-              styles.verseCard,
-              {
-                backgroundColor: colors.background,
-                borderColor: langColor + "40",
-                borderLeftColor: langColor,
-              },
-            ]}
-          >
-            {currentTranslation?.isOriginal && (
-              <View style={[styles.originalBadge, { backgroundColor: langColor + "15" }]}>
-                <Feather name="star" size={10} color={langColor} />
-                <Text style={[styles.originalBadgeText, { color: langColor }]}>
-                  Original {currentTranslation.language === "hebrew" ? "Hebrew" : "Greek"} Manuscript
-                </Text>
-              </View>
-            )}
+          <View style={[styles.rule, { backgroundColor: colors.border }]} />
 
+          <View style={styles.verseArea}>
             {loading ? (
-              <View style={styles.loadingBox}>
-                <ActivityIndicator color={langColor} />
-                <Text style={[styles.loadingText, { color: colors.mutedForeground }]}>
-                  Loading translation...
-                </Text>
+              <View style={styles.loadingRow}>
+                <ActivityIndicator color={colors.mutedForeground} size="small" />
+                <Text style={[styles.hintText, { color: colors.mutedForeground }]}>Loading...</Text>
               </View>
             ) : error ? (
-              <View style={styles.errorBox}>
-                <Feather name="alert-circle" size={20} color={colors.destructive} />
-                <Text style={[styles.errorText, { color: colors.mutedForeground }]}>
-                  {error}
-                </Text>
-              </View>
+              <Text style={[styles.hintText, { color: colors.mutedForeground }]}>{error}</Text>
             ) : (
               <Text
                 style={[
                   styles.verseText,
                   {
                     color: colors.foreground,
-                    fontFamily: currentTranslation?.isOriginal ? "Inter_400Regular" : "Inter_400Regular",
                     writingDirection: currentTranslation?.language === "hebrew" ? "rtl" : "ltr",
                   },
                 ]}
@@ -216,13 +165,10 @@ export default function LanguageModal({ book, chapter, verse, visible, onClose }
             )}
           </View>
 
-          <View style={styles.metaRow}>
-            <Feather name="book-open" size={12} color={colors.mutedForeground} />
-            <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
-              {currentTranslation?.name || ""}
-              {currentTranslation?.isOriginal ? " • Original Manuscript" : ""}
-            </Text>
-          </View>
+          <Text style={[styles.translationName, { color: colors.mutedForeground }]}>
+            {currentTranslation?.name}
+            {currentTranslation?.isOriginal ? " · original manuscript" : ""}
+          </Text>
         </Animated.View>
       </Pressable>
     </Modal>
@@ -232,22 +178,20 @@ export default function LanguageModal({ book, chapter, verse, visible, onClose }
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(0,0,0,0.4)",
     justifyContent: "flex-end",
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
     paddingTop: 12,
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
     ...(Platform.OS === "web" ? { maxWidth: 480, alignSelf: "center", width: "100%" } : {}),
   },
   handle: {
-    width: 40,
-    height: 4,
+    width: 36,
+    height: 3,
     borderRadius: 2,
     alignSelf: "center",
     marginBottom: 16,
@@ -255,97 +199,26 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 16,
+    alignItems: "center",
+    marginBottom: 20,
   },
-  reference: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
-    marginBottom: 2,
-    letterSpacing: 0.5,
-  },
-  title: {
-    fontSize: 18,
-    fontFamily: "Inter_700Bold",
-  },
-  tabsScroll: {
-    marginBottom: 16,
-  },
-  tabsContent: {
-    gap: 8,
-    paddingHorizontal: 2,
-  },
+  reference: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
+  tabsScroll: { marginBottom: 12 },
+  tabsContent: { gap: 20, paddingBottom: 2 },
   tab: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 6,
+    gap: 4,
+    paddingBottom: 8,
+    borderBottomWidth: 1.5,
+    borderBottomColor: "transparent",
   },
-  tabShort: {
-    fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
-  },
-  originalDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  verseCard: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderLeftWidth: 4,
-    padding: 18,
-    marginBottom: 12,
-    minHeight: 100,
-  },
-  originalBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    alignSelf: "flex-start",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-    marginBottom: 12,
-  },
-  originalBadgeText: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 0.3,
-  },
-  verseText: {
-    fontSize: 17,
-    lineHeight: 28,
-  },
-  loadingBox: {
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 16,
-  },
-  loadingText: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-  },
-  errorBox: {
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 10,
-  },
-  errorText: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    textAlign: "center",
-  },
-  metaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  metaText: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-  },
+  tabText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  tabOriginal: { fontSize: 9, fontFamily: "Inter_400Regular", letterSpacing: 0.3 },
+  rule: { height: StyleSheet.hairlineWidth, marginBottom: 20 },
+  verseArea: { minHeight: 80, marginBottom: 16 },
+  loadingRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  hintText: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  verseText: { fontSize: 18, fontFamily: "Inter_400Regular", lineHeight: 30 },
+  translationName: { fontSize: 11, fontFamily: "Inter_400Regular", letterSpacing: 0.3 },
 });

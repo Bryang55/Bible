@@ -20,7 +20,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { getBookById, BOOKS, type BibleBook } from "@/constants/bible";
+import { getBookById, type BibleBook } from "@/constants/bible";
 import { useBible, getFontSize } from "@/context/BibleContext";
 import { fetchChapter, type BibleVerse } from "@/services/bibleApi";
 import LanguageModal from "@/components/LanguageModal";
@@ -50,18 +50,14 @@ export default function ReaderScreen() {
 
   const [localChapter, setLocalChapter] = useState(initialChapter);
   const [chapterCache, setChapterCache] = useState<Record<number, BibleVerse[] | "loading" | "error">>({});
-
   const [selectedVerse, setSelectedVerse] = useState<number | null>(null);
   const [selectedWord, setSelectedWord] = useState<string>("");
   const [langModalVisible, setLangModalVisible] = useState(false);
   const [wordModalVisible, setWordModalVisible] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
 
   const scrollRef = useRef<ScrollView>(null);
   const isTransitioningRef = useRef(false);
   const fontSize = getFontSize(fontSizeKey);
-  const isOT = book?.testament === "OT";
-  const accentColor = isOT ? colors.otColor : colors.ntColor;
 
   const pages = React.useMemo(() => {
     if (!book) return [localChapter];
@@ -100,13 +96,7 @@ export default function ReaderScreen() {
 
   useEffect(() => {
     if (!book) return;
-    const entry = {
-      bookId: bookIdNum,
-      bookName: book.name,
-      chapter: localChapter,
-      translation,
-      timestamp: Date.now(),
-    };
+    const entry = { bookId: bookIdNum, bookName: book.name, chapter: localChapter, translation, timestamp: Date.now() };
     setLastRead(entry);
     addToRecent(entry);
   }, [localChapter, bookIdNum, book, translation]);
@@ -122,10 +112,8 @@ export default function ReaderScreen() {
     const x = e.nativeEvent.contentOffset.x;
     const idx = Math.round(x / SCREEN_WIDTH);
     if (idx === centerIndex) return;
-
     isTransitioningRef.current = true;
     Haptics.selectionAsync();
-
     const newChapter = pages[idx];
     if (newChapter !== undefined && newChapter >= 1 && newChapter <= book.chapters) {
       setLocalChapter(newChapter);
@@ -152,24 +140,20 @@ export default function ReaderScreen() {
     );
   }
 
-  const pageBackground = isDark ? "#0F1A26" : "#FAF6EE";
+  const pageBackground = isDark ? "#0F1A26" : "#FAFAF7";
 
   return (
     <>
       <Stack.Screen
         options={{
-          title: `${book.name}`,
+          title: book.name,
           headerBackTitle: "Back",
-          headerStyle: { backgroundColor: isDark ? "#0D1B2A" : "#FEF9EF" },
+          headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.foreground,
           headerRight: () => (
-            <View style={styles.headerRight}>
-              <View style={[styles.translationBadge, { backgroundColor: accentColor + "20" }]}>
-                <Text style={[styles.translationText, { color: accentColor }]}>
-                  {translation.toUpperCase()}
-                </Text>
-              </View>
-            </View>
+            <Text style={[styles.headerTrans, { color: colors.mutedForeground }]}>
+              {translation.toUpperCase()}
+            </Text>
           ),
         }}
       />
@@ -188,102 +172,60 @@ export default function ReaderScreen() {
         >
           {pages.map((ch) => {
             const data = chapterCache[ch];
-            const isCurrentPage = ch === localChapter;
-
             return (
-              <View key={ch} style={[styles.page, { width: SCREEN_WIDTH }]}>
-                <View
-                  style={[
-                    styles.bookPage,
-                    {
-                      backgroundColor: pageBackground,
-                      shadowColor: isDark ? "#000" : "#5A4020",
-                    },
+              <View key={ch} style={[styles.page, { width: SCREEN_WIDTH, backgroundColor: pageBackground }]}>
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={[
+                    styles.pageContent,
+                    { paddingBottom: (Platform.OS === "web" ? 34 : insets.bottom) + 80 },
                   ]}
                 >
-                  <View
-                    style={[
-                      styles.pageSpine,
-                      { backgroundColor: accentColor },
-                    ]}
-                  />
+                  <View style={styles.chapterHeading}>
+                    <Text style={[styles.chapterBook, { color: colors.mutedForeground }]}>
+                      {book.name.toUpperCase()}
+                    </Text>
+                    <Text style={[styles.chapterNum, { color: colors.foreground }]}>{ch}</Text>
+                    <View style={[styles.headingRule, { backgroundColor: colors.border }]} />
+                  </View>
 
-                  <ScrollView
-                    showsVerticalScrollIndicator={false}
-                    contentContainerStyle={[
-                      styles.pageContent,
-                      {
-                        paddingBottom:
-                          (Platform.OS === "web" ? 34 : insets.bottom) + 80,
-                      },
-                    ]}
-                    scrollEnabled
-                  >
-                    <View style={styles.chapterHeading}>
-                      <Text style={[styles.chapterBookName, { color: accentColor }]}>
-                        {book.shortName}
-                      </Text>
-                      <Text style={[styles.chapterNumber, { color: colors.foreground }]}>
-                        Chapter {ch}
-                      </Text>
-                      <View style={[styles.headingRule, { backgroundColor: accentColor + "40" }]} />
-                      <Text style={[styles.langHint, { color: colors.mutedForeground }]}>
-                        {isOT ? "Hebrew Scripture" : "Greek Scripture"} • tap verse for languages • long-press word for definition
-                      </Text>
+                  {!data || data === "loading" ? (
+                    <View style={styles.pageCenter}>
+                      <ActivityIndicator color={colors.mutedForeground} />
                     </View>
-
-                    {!data || data === "loading" ? (
-                      <View style={styles.pageCenter}>
-                        <ActivityIndicator color={accentColor} />
-                        <Text style={[styles.loadingText, { color: colors.mutedForeground }]}>
-                          Loading chapter {ch}...
+                  ) : data === "error" ? (
+                    <View style={styles.pageCenter}>
+                      <Text style={[styles.errorText, { color: colors.mutedForeground }]}>Failed to load</Text>
+                      <Pressable
+                        onPress={() => setChapterCache((p) => { const n = { ...p }; delete n[ch]; return n; })}
+                        style={{ marginTop: 8 }}
+                      >
+                        <Text style={[styles.retryText, { color: colors.foreground }]}>Retry</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <>
+                      {(data as BibleVerse[]).map((v) => (
+                        <VerseItem
+                          key={v.verse}
+                          book={book}
+                          chapter={ch}
+                          verse={v.verse}
+                          text={v.text}
+                          translation={translation}
+                          fontSize={fontSize}
+                          onVerseTap={handleVerseTap}
+                          onWordTap={handleWordTap}
+                        />
+                      ))}
+                      <View style={[styles.pageFooter, { borderTopColor: colors.border }]}>
+                        <Text style={[styles.pageFooterText, { color: colors.mutedForeground }]}>
+                          {book.name} {ch}  ·  {translation.toUpperCase()}
                         </Text>
                       </View>
-                    ) : data === "error" ? (
-                      <View style={styles.pageCenter}>
-                        <Feather name="wifi-off" size={32} color={colors.mutedForeground} />
-                        <Text style={[styles.errorText, { color: colors.mutedForeground }]}>
-                          Failed to load
-                        </Text>
-                        <Pressable
-                          onPress={() => {
-                            setChapterCache((p) => { const n = {...p}; delete n[ch]; return n; });
-                          }}
-                          style={[styles.retryBtn, { backgroundColor: accentColor }]}
-                        >
-                          <Text style={{ color: "#fff", fontFamily: "Inter_600SemiBold", fontSize: 13 }}>
-                            Retry
-                          </Text>
-                        </Pressable>
-                      </View>
-                    ) : (
-                      <View style={styles.versesContainer}>
-                        {(data as BibleVerse[]).map((v) => (
-                          <VerseItem
-                            key={v.verse}
-                            book={book}
-                            chapter={ch}
-                            verse={v.verse}
-                            text={v.text}
-                            translation={translation}
-                            fontSize={fontSize}
-                            onVerseTap={handleVerseTap}
-                            onWordTap={handleWordTap}
-                          />
-                        ))}
-                        <View style={[styles.pageFooter, { borderTopColor: accentColor + "30" }]}>
-                          <Text style={[styles.pageFooterText, { color: colors.mutedForeground }]}>
-                            {book.name} {ch}
-                          </Text>
-                          <Text style={[styles.pageFooterDot, { color: accentColor + "60" }]}>•</Text>
-                          <Text style={[styles.pageFooterText, { color: colors.mutedForeground }]}>
-                            {translation.toUpperCase()}
-                          </Text>
-                        </View>
-                      </View>
-                    )}
-                  </ScrollView>
-                </View>
+                    </>
+                  )}
+                </ScrollView>
               </View>
             );
           })}
@@ -293,89 +235,44 @@ export default function ReaderScreen() {
           style={[
             styles.navBar,
             {
-              backgroundColor: isDark ? "#0D1B2A" : "#FEF9EF",
+              backgroundColor: colors.background,
               borderTopColor: colors.border,
-              paddingBottom: Platform.OS === "web" ? 34 : insets.bottom,
+              paddingBottom: Platform.OS === "web" ? 16 : insets.bottom,
             },
           ]}
         >
           <Pressable
             onPress={() => {
-              if (localChapter > 1) {
-                Haptics.selectionAsync();
-                setLocalChapter((c) => c - 1);
-              }
+              if (localChapter > 1) { Haptics.selectionAsync(); setLocalChapter((c) => c - 1); }
             }}
             disabled={localChapter <= 1}
-            style={[
-              styles.navBtn,
-              {
-                backgroundColor: localChapter > 1 ? colors.secondary : colors.muted,
-                borderColor: colors.border,
-              },
-            ]}
+            style={({ pressed }) => [styles.navBtn, { opacity: pressed || localChapter <= 1 ? 0.3 : 1 }]}
           >
-            <Feather
-              name="chevron-left"
-              size={18}
-              color={localChapter > 1 ? colors.foreground : colors.mutedForeground}
-            />
-            <Text
-              style={[
-                styles.navText,
-                { color: localChapter > 1 ? colors.foreground : colors.mutedForeground },
-              ]}
-            >
-              {localChapter > 1 ? `Ch ${localChapter - 1}` : "Start"}
+            <Feather name="arrow-left" size={16} color={colors.foreground} />
+            <Text style={[styles.navText, { color: colors.foreground }]}>
+              {localChapter > 1 ? `Ch ${localChapter - 1}` : ""}
             </Text>
           </Pressable>
 
           <Pressable
-            onPress={() => {
-              router.push({
-                pathname: "/chapters",
-                params: { bookId, bookName },
-              });
-            }}
-            style={[
-              styles.chapterPill,
-              { backgroundColor: accentColor, shadowColor: accentColor },
-            ]}
+            onPress={() => router.push({ pathname: "/chapters", params: { bookId, bookName } })}
+            style={({ pressed }) => [styles.navCenter, { opacity: pressed ? 0.5 : 1 }]}
           >
-            <Text style={styles.chapterPillText}>{localChapter}</Text>
-            <Text style={styles.chapterPillOf}>/ {book.chapters}</Text>
+            <Text style={[styles.navChapter, { color: colors.foreground }]}>{localChapter}</Text>
+            <Text style={[styles.navOf, { color: colors.mutedForeground }]}>/ {book.chapters}</Text>
           </Pressable>
 
           <Pressable
             onPress={() => {
-              if (localChapter < book.chapters) {
-                Haptics.selectionAsync();
-                setLocalChapter((c) => c + 1);
-              }
+              if (localChapter < book.chapters) { Haptics.selectionAsync(); setLocalChapter((c) => c + 1); }
             }}
             disabled={localChapter >= book.chapters}
-            style={[
-              styles.navBtn,
-              {
-                backgroundColor: localChapter < book.chapters ? colors.secondary : colors.muted,
-                borderColor: colors.border,
-                flexDirection: "row-reverse",
-              },
-            ]}
+            style={({ pressed }) => [styles.navBtnRight, { opacity: pressed || localChapter >= book.chapters ? 0.3 : 1 }]}
           >
-            <Feather
-              name="chevron-right"
-              size={18}
-              color={localChapter < book.chapters ? colors.foreground : colors.mutedForeground}
-            />
-            <Text
-              style={[
-                styles.navText,
-                { color: localChapter < book.chapters ? colors.foreground : colors.mutedForeground },
-              ]}
-            >
-              {localChapter < book.chapters ? `Ch ${localChapter + 1}` : "End"}
+            <Text style={[styles.navText, { color: colors.foreground }]}>
+              {localChapter < book.chapters ? `Ch ${localChapter + 1}` : ""}
             </Text>
+            <Feather name="arrow-right" size={16} color={colors.foreground} />
           </Pressable>
         </View>
       </View>
@@ -404,128 +301,51 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   pager: { flex: 1 },
-  page: {
-    flex: 1,
-    paddingHorizontal: 12,
-    paddingTop: 12,
-  },
-  bookPage: {
-    flex: 1,
-    borderRadius: 8,
-    flexDirection: "row",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
-    overflow: "hidden",
-  },
-  pageSpine: {
-    width: 4,
-    alignSelf: "stretch",
-  },
-  pageContent: {
-    flexGrow: 1,
-  },
+  page: { flex: 1 },
+  pageContent: { flexGrow: 1 },
   chapterHeading: {
     alignItems: "center",
-    paddingTop: 28,
-    paddingBottom: 16,
-    paddingHorizontal: 20,
+    paddingTop: 36,
+    paddingBottom: 24,
   },
-  chapterBookName: {
-    fontSize: 12,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: 3,
-    textTransform: "uppercase",
-    marginBottom: 6,
-  },
-  chapterNumber: {
-    fontSize: 26,
-    fontFamily: "Inter_700Bold",
-    marginBottom: 12,
-  },
-  headingRule: {
-    height: 1,
-    width: 60,
-    marginBottom: 10,
-  },
-  langHint: {
+  chapterBook: {
     fontSize: 10,
-    fontFamily: "Inter_400Regular",
-    textAlign: "center",
-    lineHeight: 15,
-    letterSpacing: 0.1,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 3,
+    marginBottom: 8,
   },
-  versesContainer: {
-    paddingTop: 4,
+  chapterNum: {
+    fontSize: 48,
+    fontFamily: "Inter_700Bold",
+    lineHeight: 52,
+    marginBottom: 16,
+    letterSpacing: -1,
   },
+  headingRule: { width: 40, height: StyleSheet.hairlineWidth },
+  pageCenter: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12 },
+  errorText: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  retryText: { fontSize: 14, fontFamily: "Inter_500Medium" },
   pageFooter: {
-    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 24,
+    marginTop: 32,
     paddingTop: 16,
-    borderTopWidth: 1,
-    marginHorizontal: 20,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: 24,
     paddingBottom: 8,
   },
-  pageFooterText: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    letterSpacing: 0.5,
-  },
-  pageFooterDot: { fontSize: 11 },
-  pageCenter: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    minHeight: 200,
-    paddingTop: 40,
-  },
-  loadingText: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  errorText: { fontSize: 14, fontFamily: "Inter_400Regular" },
-  retryBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 9,
-    borderRadius: 8,
-    marginTop: 4,
-  },
-  headerRight: { flexDirection: "row" },
-  translationBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  translationText: { fontSize: 12, fontFamily: "Inter_700Bold" },
+  pageFooterText: { fontSize: 11, fontFamily: "Inter_400Regular", letterSpacing: 0.5 },
+  headerTrans: { fontSize: 12, fontFamily: "Inter_400Regular", letterSpacing: 1 },
   navBar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    borderTopWidth: 1,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  navBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-    paddingVertical: 11,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  navText: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  chapterPill: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    paddingHorizontal: 20,
-    paddingVertical: 11,
-    borderRadius: 10,
-    gap: 3,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  chapterPillText: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#fff" },
-  chapterPillOf: { fontSize: 11, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.7)" },
+  navBtn: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
+  navBtnRight: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 },
+  navText: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  navCenter: { flexDirection: "row", alignItems: "baseline", gap: 3, paddingHorizontal: 20, paddingBottom: 2 },
+  navChapter: { fontSize: 20, fontFamily: "Inter_700Bold" },
+  navOf: { fontSize: 12, fontFamily: "Inter_400Regular" },
 });
