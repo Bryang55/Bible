@@ -26,6 +26,7 @@ interface BibleContextType {
   setLastRead: (lr: LastRead) => void;
   recentlyRead: LastRead[];
   addToRecent: (lr: LastRead) => void;
+  clearHistory: () => void;
 }
 
 const BibleContext = createContext<BibleContextType | null>(null);
@@ -91,6 +92,12 @@ export function BibleProvider({ children }: { children: React.ReactNode }) {
     [recentlyRead]
   );
 
+  const clearHistory = useCallback(async () => {
+    setLastReadState(null);
+    setRecentlyRead([]);
+    await AsyncStorage.multiRemove([STORAGE_KEYS.LAST_READ, STORAGE_KEYS.RECENTLY_READ]);
+  }, []);
+
   return (
     <BibleContext.Provider
       value={{
@@ -102,6 +109,7 @@ export function BibleProvider({ children }: { children: React.ReactNode }) {
         setLastRead,
         recentlyRead,
         addToRecent,
+        clearHistory,
       }}
     >
       {children}
