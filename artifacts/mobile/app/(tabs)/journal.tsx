@@ -17,14 +17,6 @@ import { BOOKS } from "@/constants/bible";
 import { type JournalEntry, useJournal } from "@/context/JournalContext";
 import { useColors } from "@/hooks/useColors";
 
-function formatDateLong(ts: number) {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(ts));
-}
-
 function formatDateShort(ts: number) {
   return new Intl.DateTimeFormat("en-US", {
     month: "short",

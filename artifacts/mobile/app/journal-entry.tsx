@@ -47,7 +47,7 @@ export default function JournalEntryScreen() {
       verse?: string;
     }>();
 
-  const { entries, addEntry, updateEntry, deleteEntry, getEntry } = useJournal();
+  const { addEntry, updateEntry, deleteEntry, getEntry } = useJournal();
   const isNew = id === "new";
 
   const existing = isNew ? undefined : getEntry(id);

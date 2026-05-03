@@ -216,7 +216,7 @@ export default function ReaderScreen() {
     setWatchVisible(true);
   }, []);
 
-  const handleJournal = useCallback((verse: number, verseText: string) => {
+  const handleJournal = useCallback((verse: number, _verseText: string) => {
     if (!book) return;
     router.push({
       pathname: "/journal-entry",
