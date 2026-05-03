@@ -13,9 +13,40 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { lookupWordDefinition, type StrongEntry } from "@/constants/bible";
+import { getBookByName, lookupWordDefinition, type StrongEntry } from "@/constants/bible";
 import { getRichEntry, type RichEntry } from "@/constants/richLexicon";
 import { useColors } from "@/hooks/useColors";
+
+// ── Ref parser ─────────────────────────────────────────────────────────────
+
+const BOOK_ALIASES: Record<string, string> = {
+  "gen":"genesis","exo":"exodus","exod":"exodus","lev":"leviticus","num":"numbers",
+  "deut":"deuteronomy","josh":"joshua","jdg":"judges","rut":"ruth",
+  "1 sam":"1 samuel","2 sam":"2 samuel","1 kgs":"1 kings","2 kgs":"2 kings",
+  "1 chr":"1 chronicles","2 chr":"2 chronicles","neh":"nehemiah","ps":"psalms",
+  "psa":"psalms","prov":"proverbs","ecc":"ecclesiastes","song":"song of solomon",
+  "isa":"isaiah","jer":"jeremiah","lam":"lamentations","ezek":"ezekiel",
+  "dan":"daniel","hos":"hosea","mic":"micah","nah":"nahum","hab":"habakkuk",
+  "zech":"zechariah","mal":"malachi",
+  "matt":"matthew","mar":"mark","rom":"romans",
+  "1 cor":"1 corinthians","2 cor":"2 corinthians","gal":"galatians",
+  "eph":"ephesians","phil":"philippians","col":"colossians",
+  "1 thess":"1 thessalonians","2 thess":"2 thessalonians",
+  "1 tim":"1 timothy","2 tim":"2 timothy","tit":"titus",
+  "heb":"hebrews","jas":"james","1 pet":"1 peter","2 pet":"2 peter",
+  "1 jn":"1 john","2 jn":"2 john","3 jn":"3 john","jud":"jude","rev":"revelation",
+};
+
+function parseVerseRef(ref: string): { bookId: number; bookName: string; chapter: number } | null {
+  const m = ref.match(/^((?:\d\s)?[A-Za-z]+(?:\s+[A-Za-z]+)?)\s+(\d+)/);
+  if (!m) return null;
+  const rawBook = m[1].trim();
+  const chapter = parseInt(m[2], 10);
+  const apiName = BOOK_ALIASES[rawBook.toLowerCase()];
+  const book = getBookByName(apiName ?? rawBook);
+  if (!book) return null;
+  return { bookId: book.id, bookName: book.name, chapter };
+}
 
 type ColorsType = ReturnType<typeof useColors>;
 
@@ -27,6 +58,7 @@ interface Props {
   translation: string;
   visible: boolean;
   onClose: () => void;
+  onNavigate?: (bookId: number, bookName: string, chapter: number) => void;
 }
 
 function getLang(translation: string): "es" | "pt" | "fr" | "en" {
@@ -50,11 +82,13 @@ function HairlineRule({ colors }: { colors: ColorsType }) {
 
 // ── Rich entry renderer ────────────────────────────────────────────────────
 
-function RichContent({ rich, basic, lang, colors }: {
+function RichContent({ rich, basic, lang, colors, onNavigate, onClose }: {
   rich: RichEntry;
   basic: StrongEntry | null;
   lang: "en" | "es" | "pt" | "fr";
   colors: ColorsType;
+  onNavigate?: (bookId: number, bookName: string, chapter: number) => void;
+  onClose: () => void;
 }) {
   const localDefs: string[] | undefined = lang === "es" ? rich.es : lang === "pt" ? rich.pt : lang === "fr" ? rich.fr : undefined;
   const useDefs = (localDefs && localDefs.length > 0) ? localDefs : rich.meanings;
@@ -149,12 +183,32 @@ function RichContent({ rich, basic, lang, colors }: {
           <HairlineRule colors={colors} />
           <View style={styles.section}>
             <SectionLabel label="KEY PASSAGES" colors={colors} />
-            {rich.keyVerses.map((kv, i) => (
-              <View key={i} style={[styles.verseCard, { borderLeftColor: colors.accent, backgroundColor: colors.secondary }]}>
-                <Text style={[styles.verseRef, { color: colors.accent }]}>{kv.ref}</Text>
-                <Text style={[styles.verseText, { color: colors.foreground }]}>{kv.text}</Text>
-              </View>
-            ))}
+            {rich.keyVerses.map((kv, i) => {
+              const dest = parseVerseRef(kv.ref);
+              const tappable = !!(dest && onNavigate);
+              return (
+                <Pressable
+                  key={i}
+                  onPress={() => {
+                    if (!tappable) return;
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    onClose();
+                    onNavigate!(dest!.bookId, dest!.bookName, dest!.chapter);
+                  }}
+                  style={({ pressed }) => [
+                    styles.verseCard,
+                    { borderLeftColor: colors.accent, backgroundColor: colors.secondary },
+                    pressed && tappable && { opacity: 0.65 },
+                  ]}
+                >
+                  <View style={styles.verseRefRow}>
+                    <Text style={[styles.verseRef, { color: colors.accent }]}>{kv.ref}</Text>
+                    {tappable && <Feather name="arrow-right" size={11} color={colors.accent} />}
+                  </View>
+                  <Text style={[styles.verseText, { color: colors.foreground }]}>{kv.text}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         </>
       )}
@@ -226,7 +280,7 @@ function BasicContent({ entry, testament, colors }: {
 
 // ── Main modal ─────────────────────────────────────────────────────────────
 
-export default function WordDefinitionModal({ word, testament, translation, visible, onClose }: Props) {
+export default function WordDefinitionModal({ word, testament, translation, visible, onClose, onNavigate }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const slideAnim = React.useRef(new Animated.Value(600)).current;
@@ -299,7 +353,7 @@ export default function WordDefinitionModal({ word, testament, translation, visi
               contentContainerStyle={styles.bodyContent}
             >
               {rich ? (
-                <RichContent rich={rich} basic={basic} lang={lang} colors={colors} />
+                <RichContent rich={rich} basic={basic} lang={lang} colors={colors} onNavigate={onNavigate} onClose={onClose} />
               ) : (
                 <BasicContent entry={basic!} testament={testament} colors={colors} />
               )}
@@ -497,6 +551,11 @@ const styles = StyleSheet.create({
     paddingLeft: 14,
     paddingRight: 10,
     gap: 4,
+  },
+  verseRefRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   verseRef: {
     fontSize: 11,

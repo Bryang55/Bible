@@ -264,8 +264,12 @@ export function getBookById(id: number): BibleBook | undefined {
 }
 
 export function getBookByName(name: string): BibleBook | undefined {
+  const n = name.toLowerCase().trim();
   return BOOKS.find(
-    (b) => b.name.toLowerCase() === name.toLowerCase() || b.apiName === name.toLowerCase()
+    (b) =>
+      b.name.toLowerCase() === n ||
+      b.apiName === n ||
+      b.shortName.toLowerCase() === n
   );
 }
 
