@@ -36,6 +36,16 @@ const GETBIBLE_TRANSLATION_MAP: Record<string, string> = {
   niv: "niv",
   nrsv: "nrsv",
   esv: "esv",
+  // Spanish
+  rvr1960: "rvr1960",
+  nvi: "nvi",
+  // Portuguese
+  acf: "acf",
+  arc: "arc",
+  // French
+  lsg: "lsg",
+  neg: "neg1979",
+  // Original languages
   greek: "tr",
   lxx: "lxx",
   hebrew: "modernhebrew",
