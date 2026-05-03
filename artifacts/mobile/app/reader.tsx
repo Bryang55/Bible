@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ActivityIndicator,
   Dimensions,
+  FlatList,
   Platform,
   Pressable,
   ScrollView,
@@ -69,7 +70,7 @@ export default function ReaderScreen() {
   const [watchVerse, setWatchVerse] = useState<number | null>(null);
   const [watchVisible, setWatchVisible] = useState(false);
 
-  const scrollRef = useRef<ScrollView>(null);
+  const pagerRef = useRef<FlatList<number>>(null);
   const isTransitioningRef = useRef(false);
   const cacheRef = useRef(cache);
   cacheRef.current = cache;
@@ -132,10 +133,13 @@ export default function ReaderScreen() {
   }, [localChapter]);
 
   useEffect(() => {
-    if (centerIndex >= 0) {
-      scrollRef.current?.scrollTo({ x: centerIndex * SCREEN_WIDTH, animated: false });
-    }
-  }, [pages, centerIndex]);
+    const t = setTimeout(() => {
+      if (centerIndex >= 0) {
+        pagerRef.current?.scrollToIndex({ index: centerIndex, animated: false });
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pages]);
 
   const handleMomentumScrollEnd = (e: { nativeEvent: { contentOffset: { x: number } } }) => {
     if (isTransitioningRef.current || !book) return;
@@ -233,25 +237,31 @@ export default function ReaderScreen() {
       />
 
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <ScrollView
-          ref={scrollRef}
+        <FlatList
+          ref={pagerRef}
+          data={pages}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={16}
           onMomentumScrollEnd={handleMomentumScrollEnd}
+          onScrollEndDrag={Platform.OS === "web" ? handleMomentumScrollEnd : undefined}
           style={styles.pager}
           bounces={false}
-          decelerationRate="fast"
-        >
-          {pages.map((ch) => {
+          keyExtractor={(ch) => String(ch)}
+          getItemLayout={(_, index) => ({ length: SCREEN_WIDTH, offset: SCREEN_WIDTH * index, index })}
+          initialScrollIndex={centerIndex}
+          windowSize={3}
+          maxToRenderPerBatch={1}
+          removeClippedSubviews={false}
+          renderItem={({ item: ch }) => {
             const primary = cache[ck(ch, translation)];
             const secondary = parallel ? cache[ck(ch, parallelTrans)] : undefined;
             const parallelTransObj = TRANSLATIONS.find((t) => t.id === parallelTrans);
             const isRTL = parallelTransObj?.language === "hebrew";
 
             return (
-              <View key={ch} style={[styles.page, { width: SCREEN_WIDTH, backgroundColor: pageBg }]}>
+              <View style={[styles.page, { width: SCREEN_WIDTH, backgroundColor: pageBg }]}>
                 <ScrollView
                   showsVerticalScrollIndicator={false}
                   contentContainerStyle={[
@@ -405,8 +415,8 @@ export default function ReaderScreen() {
                 </ScrollView>
               </View>
             );
-          })}
-        </ScrollView>
+          }}
+        />
 
         {/* ── Nav bar ── */}
         <View style={[styles.navBar, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: Platform.OS === "web" ? 16 : insets.bottom }]}>

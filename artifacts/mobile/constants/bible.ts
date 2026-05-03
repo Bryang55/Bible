@@ -91,12 +91,15 @@ export const BOOKS: BibleBook[] = [
 ];
 
 export const TRANSLATIONS: Translation[] = [
-  { id: "kjv",    name: "King James Version",    short: "KJV", language: "english", otAvailable: true,  ntAvailable: true  },
-  { id: "web",    name: "World English Bible",   short: "WEB", language: "english", otAvailable: true,  ntAvailable: true  },
-  { id: "asv",    name: "American Standard",     short: "ASV", language: "english", otAvailable: true,  ntAvailable: true  },
-  { id: "greek",  name: "Greek (Original NT)",   short: "GRK", language: "greek",   isOriginal: true, otAvailable: false, ntAvailable: true  },
-  { id: "hebrew", name: "Hebrew (Original OT)",  short: "HEB", language: "hebrew",  isOriginal: true, otAvailable: true,  ntAvailable: false },
-  { id: "lxx",    name: "Septuagint (LXX)",       short: "LXX", language: "greek",   isOriginal: true, otAvailable: true,  ntAvailable: false },
+  { id: "kjv",    name: "King James Version",         short: "KJV",  language: "english", otAvailable: true,  ntAvailable: true  },
+  { id: "web",    name: "World English Bible",        short: "WEB",  language: "english", otAvailable: true,  ntAvailable: true  },
+  { id: "asv",    name: "American Standard",          short: "ASV",  language: "english", otAvailable: true,  ntAvailable: true  },
+  { id: "niv",    name: "New International Version",  short: "NIV",  language: "english", otAvailable: true,  ntAvailable: true  },
+  { id: "nrsv",   name: "New Revised Standard",       short: "NRSV", language: "english", otAvailable: true,  ntAvailable: true  },
+  { id: "esv",    name: "English Standard Version",   short: "ESV",  language: "english", otAvailable: true,  ntAvailable: true  },
+  { id: "greek",  name: "Greek (Original NT)",        short: "GRK",  language: "greek",   isOriginal: true, otAvailable: false, ntAvailable: true  },
+  { id: "hebrew", name: "Hebrew (Original OT)",       short: "HEB",  language: "hebrew",  isOriginal: true, otAvailable: true,  ntAvailable: false },
+  { id: "lxx",    name: "Septuagint (LXX)",            short: "LXX",  language: "greek",   isOriginal: true, otAvailable: true,  ntAvailable: false },
 ];
 
 export type StrongEntry = {

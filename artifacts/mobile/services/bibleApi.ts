@@ -33,6 +33,9 @@ const GETBIBLE_TRANSLATION_MAP: Record<string, string> = {
   kjv: "kjv",
   web: "web",
   asv: "asv",
+  niv: "niv",
+  nrsv: "nrsv",
+  esv: "esv",
   greek: "tr",
   lxx: "lxx",
   hebrew: "modernhebrew",
@@ -43,7 +46,8 @@ export async function fetchChapter(
   chapter: number,
   translation: string
 ): Promise<BibleVerse[]> {
-  if (translation === "kjv" || translation === "web" || translation === "asv") {
+  const bibleApiTranslations = ["kjv", "web", "asv"];
+  if (bibleApiTranslations.includes(translation)) {
     return fetchFromBibleApi(bookApiName, chapter, translation);
   }
   return fetchFromGetBible(bookApiName, chapter, translation);
