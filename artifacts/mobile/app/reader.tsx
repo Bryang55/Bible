@@ -19,6 +19,7 @@ import { getBookById, TRANSLATIONS, type BibleBook } from "@/constants/bible";
 import { getChapterTitle } from "@/constants/chapterTitles";
 import { useBible, getFontSize } from "@/context/BibleContext";
 import { fetchChapter, type BibleVerse } from "@/services/bibleApi";
+import BibleVideosModal from "@/components/BibleVideosModal";
 import CrossRefModal from "@/components/CrossRefModal";
 import LanguageModal from "@/components/LanguageModal";
 import VerseItem from "@/components/VerseItem";
@@ -65,6 +66,8 @@ export default function ReaderScreen() {
   const [wordModalVisible, setWordModalVisible] = useState(false);
   const [crossRefVerse, setCrossRefVerse] = useState<number | null>(null);
   const [crossRefVisible, setCrossRefVisible] = useState(false);
+  const [watchVerse, setWatchVerse] = useState<number | null>(null);
+  const [watchVisible, setWatchVisible] = useState(false);
 
   const scrollRef = useRef<ScrollView>(null);
   const isTransitioningRef = useRef(false);
@@ -161,6 +164,11 @@ export default function ReaderScreen() {
   const handleCrossRef = useCallback((verse: number) => {
     setCrossRefVerse(verse);
     setCrossRefVisible(true);
+  }, []);
+
+  const handleWatch = useCallback((verse: number) => {
+    setWatchVerse(verse);
+    setWatchVisible(true);
   }, []);
 
   const toggleParallel = () => {
@@ -388,6 +396,7 @@ export default function ReaderScreen() {
                           onVerseTap={handleVerseTap}
                           onWordTap={handleWordTap}
                           onCrossRef={handleCrossRef}
+                          onWatch={handleWatch}
                         />
                       ))}
                       <PageFooter book={book} ch={ch} translation={translation} colors={colors} />
@@ -444,6 +453,15 @@ export default function ReaderScreen() {
           verse={crossRefVerse}
           visible={crossRefVisible}
           onClose={() => setCrossRefVisible(false)}
+        />
+      )}
+      {book && watchVerse !== null && (
+        <BibleVideosModal
+          book={book}
+          chapter={localChapter}
+          verse={watchVerse}
+          visible={watchVisible}
+          onClose={() => setWatchVisible(false)}
         />
       )}
     </>

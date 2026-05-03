@@ -2,9 +2,11 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useCallback, useMemo, useState } from "react";
 import {
+  Platform,
   Pressable,
   StyleSheet,
   Text,
+  useColorScheme,
   View,
   type TextStyle,
 } from "react-native";
@@ -12,6 +14,12 @@ import {
 import { type BibleBook, isCommonWord, lookupWordDefinition } from "@/constants/bible";
 import { hasCrossRefs } from "@/constants/crossRefs";
 import { useBookmarks } from "@/context/BookmarksContext";
+import {
+  type HighlightColor,
+  HIGHLIGHT_SWATCHES,
+  SWATCH_DOTS,
+  useHighlights,
+} from "@/context/HighlightsContext";
 import { useColors } from "@/hooks/useColors";
 
 interface Props {
@@ -24,9 +32,11 @@ interface Props {
   onVerseTap: (verse: number) => void;
   onWordTap: (word: string) => void;
   onCrossRef: (verse: number) => void;
+  onWatch: (verse: number) => void;
 }
 
-// Tokenise: keep real words and whitespace runs as separate tokens
+const ALL_COLORS: HighlightColor[] = ["yellow", "green", "blue", "pink", "purple"];
+
 function tokenise(text: string): string[] {
   return text.trim().split(/(\s+)/);
 }
@@ -41,24 +51,35 @@ export default function VerseItem({
   onVerseTap,
   onWordTap,
   onCrossRef,
+  onWatch,
 }: Props) {
   const colors = useColors();
+  const isDark = useColorScheme() === "dark";
   const { isBookmarked, addBookmark, removeBookmark, getBookmarkId } = useBookmarks();
+  const { addHighlight, removeHighlight, getHighlight } = useHighlights();
+
   const [showActions, setShowActions] = useState(false);
+  const [showColorPicker, setShowColorPicker] = useState(false);
 
   const bookmarked  = isBookmarked(book.id, chapter, verse);
   const hasCrossRef = hasCrossRefs(book.id, chapter, verse);
+  const highlight   = getHighlight(book.id, chapter, verse);
 
-  // Only look up definitions for English translations
   const isOriginalLang = translation === "greek" || translation === "hebrew" || translation === "lxx";
+
+  const highlightBg = highlight
+    ? (isDark ? HIGHLIGHT_SWATCHES[highlight.color].dark : HIGHLIGHT_SWATCHES[highlight.color].light)
+    : undefined;
 
   const handleVerseTap = useCallback(() => {
     Haptics.selectionAsync();
+    setShowColorPicker(false);
     setShowActions((v) => !v);
   }, []);
 
   const handleLanguage = useCallback(() => {
     setShowActions(false);
+    setShowColorPicker(false);
     onVerseTap(verse);
   }, [verse, onVerseTap]);
 
@@ -71,18 +92,49 @@ export default function VerseItem({
       addBookmark({ bookId: book.id, bookName: book.name, chapter, verse, verseText: text, translation });
     }
     setShowActions(false);
+    setShowColorPicker(false);
   }, [bookmarked, book, chapter, verse, text, translation, addBookmark, removeBookmark, getBookmarkId]);
 
   const handleCrossRef = useCallback(() => {
     setShowActions(false);
+    setShowColorPicker(false);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onCrossRef(verse);
   }, [verse, onCrossRef]);
 
+  const handleWatch = useCallback(() => {
+    setShowActions(false);
+    setShowColorPicker(false);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    onWatch(verse);
+  }, [verse, onWatch]);
+
+  const handleHighlightBtn = useCallback(() => {
+    Haptics.selectionAsync();
+    setShowColorPicker((v) => !v);
+  }, []);
+
+  const handlePickColor = useCallback((color: HighlightColor) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (highlight?.color === color) {
+      removeHighlight(book.id, chapter, verse);
+    } else {
+      addHighlight(book.id, chapter, verse, color);
+    }
+    setShowColorPicker(false);
+    setShowActions(false);
+  }, [highlight, book.id, chapter, verse, addHighlight, removeHighlight]);
+
+  const handleClearHighlight = useCallback(() => {
+    Haptics.selectionAsync();
+    removeHighlight(book.id, chapter, verse);
+    setShowColorPicker(false);
+    setShowActions(false);
+  }, [book.id, chapter, verse, removeHighlight]);
+
   const tokens = useMemo(() => tokenise(text), [text]);
   const lineHeight = fontSize * 1.95;
 
-  // Pre-compute which words have definitions so we don't call lookupWordDefinition inside render
   const hasDefinition = useMemo<boolean[]>(() => {
     if (isOriginalLang) return tokens.map(() => false);
     return tokens.map((tok) => {
@@ -111,19 +163,17 @@ export default function VerseItem({
       onPress={handleVerseTap}
       style={({ pressed }) => [
         styles.container,
-        pressed && { backgroundColor: colors.muted },
+        pressed && !showActions && { backgroundColor: colors.muted },
         bookmarked && styles.bookmarked,
         bookmarked && { borderLeftColor: colors.accent },
+        highlightBg ? { backgroundColor: highlightBg } : undefined,
       ]}
     >
       <View style={styles.row}>
-        {/* Verse number */}
         <Text style={verseNumStyle}>{verse}</Text>
 
-        {/* Words */}
         <View style={styles.wordsWrap}>
           {tokens.map((token, i) => {
-            // Whitespace token — render as plain spacer
             if (/^\s+$/.test(token)) {
               return (
                 <Text key={i} style={{ fontSize, lineHeight, fontFamily: bodyFont, includeFontPadding: false }}>
@@ -131,10 +181,8 @@ export default function VerseItem({
                 </Text>
               );
             }
-
             const hasDef = hasDefinition[i];
-            const clean = token.replace(/[^a-zA-Z]/g, "");
-
+            const clean  = token.replace(/[^a-zA-Z]/g, "");
             return (
               <Pressable
                 key={i}
@@ -166,24 +214,18 @@ export default function VerseItem({
         </View>
       </View>
 
-      {/* Actions row */}
-      {showActions && (
+      {/* ── Actions row ── */}
+      {showActions && !showColorPicker && (
         <View style={[styles.actions, { borderTopColor: colors.border }]}>
-          <Pressable
-            onPress={handleLanguage}
-            style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}
-          >
+          <Pressable onPress={handleLanguage} style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}>
             <Feather name="globe" size={13} color={colors.mutedForeground} />
             <Text style={[styles.actionText, { color: colors.foreground }]}>Languages</Text>
           </Pressable>
 
           <Text style={[styles.actionSep, { color: colors.border }]}>|</Text>
 
-          <Pressable
-            onPress={handleBookmark}
-            style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}
-          >
-            <Feather name="bookmark" size={13} color={colors.mutedForeground} />
+          <Pressable onPress={handleBookmark} style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}>
+            <Feather name="bookmark" size={13} color={bookmarked ? colors.accent : colors.mutedForeground} />
             <Text style={[styles.actionText, { color: colors.foreground }]}>
               {bookmarked ? "Remove" : "Bookmark"}
             </Text>
@@ -191,24 +233,68 @@ export default function VerseItem({
 
           <Text style={[styles.actionSep, { color: colors.border }]}>|</Text>
 
-          <Pressable
-            onPress={handleCrossRef}
-            style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}
-          >
-            <Feather
-              name="git-branch"
-              size={13}
-              color={hasCrossRef ? colors.accent : colors.mutedForeground}
-            />
-            <Text
-              style={[
-                styles.actionText,
-                { color: hasCrossRef ? colors.foreground : colors.mutedForeground },
-              ]}
-            >
-              References{hasCrossRef ? "" : " —"}
+          <Pressable onPress={handleHighlightBtn} style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}>
+            {highlight ? (
+              <View style={[styles.highlightDotSmall, { backgroundColor: SWATCH_DOTS[highlight.color] }]} />
+            ) : (
+              <Feather name="edit-2" size={13} color={colors.mutedForeground} />
+            )}
+            <Text style={[styles.actionText, { color: colors.foreground }]}>Highlight</Text>
+          </Pressable>
+
+          <Text style={[styles.actionSep, { color: colors.border }]}>|</Text>
+
+          <Pressable onPress={handleCrossRef} style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}>
+            <Feather name="git-branch" size={13} color={hasCrossRef ? colors.accent : colors.mutedForeground} />
+            <Text style={[styles.actionText, { color: hasCrossRef ? colors.foreground : colors.mutedForeground }]}>
+              Refs{hasCrossRef ? "" : " —"}
             </Text>
           </Pressable>
+
+          <Text style={[styles.actionSep, { color: colors.border }]}>|</Text>
+
+          <Pressable onPress={handleWatch} style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}>
+            <Feather name="play-circle" size={13} color="#FF0000" />
+            <Text style={[styles.actionText, { color: colors.foreground }]}>Watch</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {/* ── Color picker row ── */}
+      {showActions && showColorPicker && (
+        <View style={[styles.colorPicker, { borderTopColor: colors.border }]}>
+          <Pressable onPress={() => setShowColorPicker(false)} style={styles.colorPickerBack}>
+            <Feather name="arrow-left" size={13} color={colors.mutedForeground} />
+          </Pressable>
+
+          <View style={[styles.colorPickerDiv, { backgroundColor: colors.border }]} />
+
+          {ALL_COLORS.map((color) => (
+            <Pressable
+              key={color}
+              onPress={() => handlePickColor(color)}
+              style={({ pressed }) => [styles.colorDotBtn, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <View
+                style={[
+                  styles.colorDot,
+                  { backgroundColor: SWATCH_DOTS[color] },
+                  highlight?.color === color && styles.colorDotActive,
+                ]}
+              />
+            </Pressable>
+          ))}
+
+          {highlight && (
+            <>
+              <View style={[styles.colorPickerDiv, { backgroundColor: colors.border }]} />
+              <Pressable onPress={handleClearHighlight} style={({ pressed }) => [styles.colorDotBtn, { opacity: pressed ? 0.5 : 1 }]}>
+                <View style={[styles.colorDotClear, { borderColor: colors.mutedForeground }]}>
+                  <Feather name="x" size={9} color={colors.mutedForeground} />
+                </View>
+              </Pressable>
+            </>
+          )}
         </View>
       )}
     </Pressable>
@@ -233,13 +319,17 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   wordPressed: { opacity: 0.4 },
+
+  /* ── Actions row ── */
   actions: {
     flexDirection: "row",
     alignItems: "center",
+    flexWrap: "wrap",
     marginTop: 8,
     paddingTop: 8,
     marginLeft: 20,
     borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 0,
   },
   actionBtn: {
     flexDirection: "row",
@@ -253,7 +343,52 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
   },
   actionSep: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     fontSize: 14,
+  },
+  highlightDotSmall: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+
+  /* ── Color picker ── */
+  colorPicker: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 8,
+    paddingTop: 8,
+    marginLeft: 20,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 4,
+  },
+  colorPickerBack: {
+    padding: 4,
+  },
+  colorPickerDiv: {
+    width: StyleSheet.hairlineWidth,
+    height: 18,
+    marginHorizontal: 4,
+  },
+  colorDotBtn: {
+    padding: 6,
+  },
+  colorDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+  },
+  colorDotActive: {
+    borderWidth: 2,
+    borderColor: "rgba(0,0,0,0.35)",
+    transform: [{ scale: 1.15 }],
+  },
+  colorDotClear: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

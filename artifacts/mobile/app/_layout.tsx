@@ -22,6 +22,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { BibleProvider } from "@/context/BibleContext";
 import { BookmarksProvider } from "@/context/BookmarksContext";
+import { HighlightsProvider } from "@/context/HighlightsContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -73,11 +74,13 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <BibleProvider>
             <BookmarksProvider>
-              <GestureHandlerRootView>
-                <KeyboardProvider>
-                  <RootLayoutNav />
-                </KeyboardProvider>
-              </GestureHandlerRootView>
+              <HighlightsProvider>
+                <GestureHandlerRootView>
+                  <KeyboardProvider>
+                    <RootLayoutNav />
+                  </KeyboardProvider>
+                </GestureHandlerRootView>
+              </HighlightsProvider>
             </BookmarksProvider>
           </BibleProvider>
         </QueryClientProvider>
