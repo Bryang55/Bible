@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Platform,
@@ -15,20 +15,22 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BOOKS } from "@/constants/bible";
 import { getChapterTitle } from "@/constants/chapterTitles";
+import { getVerseOfDay, formatVODDate } from "@/constants/verseOfDay";
 import { useBible, type LastRead } from "@/context/BibleContext";
 import { useColors } from "@/hooks/useColors";
+import { fetchVerse } from "@/services/bibleApi";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function timeAgo(ts: number): string {
   const diff = Date.now() - ts;
-  const mins = Math.floor(diff / 60_000);
+  const mins  = Math.floor(diff / 60_000);
   const hours = Math.floor(diff / 3_600_000);
-  const days = Math.floor(diff / 86_400_000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
+  const days  = Math.floor(diff / 86_400_000);
+  if (mins  < 1)  return "just now";
+  if (mins  < 60) return `${mins}m ago`;
   if (hours < 24) return `${hours}h ago`;
-  if (days === 1) return "yesterday";
-  if (days < 7) return `${days}d ago`;
+  if (days  === 1) return "yesterday";
+  if (days  < 7)  return `${days}d ago`;
   return new Date(ts).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
@@ -36,15 +38,68 @@ function testament(bookId: number): "OT" | "NT" {
   return BOOKS.find(b => b.id === bookId)?.testament ?? "NT";
 }
 
-// ── Featured passages ─────────────────────────────────────────────────────────
-const FEATURED = [
-  { book: "Psalms",   bookId: 19, chapter: 23,  desc: "The LORD is my shepherd" },
-  { book: "Isaiah",   bookId: 23, chapter: 53,  desc: "The suffering servant" },
-  { book: "John",     bookId: 43, chapter: 1,   desc: "The Word became flesh" },
-  { book: "Romans",   bookId: 45, chapter: 8,   desc: "No condemnation in Christ" },
-  { book: "Matthew",  bookId: 40, chapter: 5,   desc: "The Sermon on the Mount" },
-  { book: "Genesis",  bookId: 1,  chapter: 1,   desc: "In the beginning" },
-];
+// ── Verse of the Day card ─────────────────────────────────────────────────────
+function VerseOfDayCard({ colors }: { colors: ReturnType<typeof useColors> }) {
+  const daily = getVerseOfDay();
+  const [text, setText] = useState<string | null>(null);
+  const isOT = testament(daily.bookId) === "OT";
+  const dotColor = isOT ? colors.otColor : colors.ntColor;
+
+  useEffect(() => {
+    fetchVerse(daily.apiName, daily.chapter, daily.verse, "kjv").then(t => {
+      if (t) setText(t);
+    });
+  }, []);
+
+  const goToChapter = () => {
+    Haptics.selectionAsync();
+    router.push({
+      pathname: "/reader",
+      params: { bookId: String(daily.bookId), bookName: daily.bookName, chapter: String(daily.chapter) },
+    });
+  };
+
+  return (
+    <View style={[styles.vodCard, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+      {/* Top row: date + testament badge */}
+      <View style={styles.vodTopRow}>
+        <Text style={[styles.vodDate, { color: colors.mutedForeground }]}>{formatVODDate()}</Text>
+        <View style={[styles.vodBadge, { backgroundColor: dotColor + "22" }]}>
+          <View style={[styles.vodDot, { backgroundColor: dotColor }]} />
+          <Text style={[styles.vodBadgeText, { color: dotColor }]}>{isOT ? "OT" : "NT"}</Text>
+        </View>
+      </View>
+
+      {/* Verse text or skeleton */}
+      {text ? (
+        <Text style={[styles.vodVerse, { color: colors.foreground }]}>
+          {text.length > 200 ? text.slice(0, 197) + "…" : text}
+        </Text>
+      ) : (
+        <View style={styles.vodSkeleton}>
+          <View style={[styles.vodSkLine, { backgroundColor: colors.border, width: "100%" }]} />
+          <View style={[styles.vodSkLine, { backgroundColor: colors.border, width: "90%" }]} />
+          <View style={[styles.vodSkLine, { backgroundColor: colors.border, width: "70%" }]} />
+        </View>
+      )}
+
+      {/* Bottom row: reference + read link */}
+      <View style={styles.vodBottomRow}>
+        <Text style={[styles.vodRef, { color: colors.mutedForeground }]}>
+          {daily.bookName.toUpperCase()}{"  "}{daily.chapter}:{daily.verse}
+        </Text>
+        <Pressable
+          onPress={goToChapter}
+          style={({ pressed }) => [{ opacity: pressed ? 0.5 : 1 }, styles.vodReadRow]}
+          hitSlop={8}
+        >
+          <Text style={[styles.vodReadText, { color: colors.accent }]}>Read chapter</Text>
+          <Feather name="arrow-right" size={12} color={colors.accent} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
 
 // ── Continue card ─────────────────────────────────────────────────────────────
 function ContinueCard({ item, colors }: { item: LastRead; colors: ReturnType<typeof useColors> }) {
@@ -63,9 +118,7 @@ function ContinueCard({ item, colors }: { item: LastRead; colors: ReturnType<typ
       <View style={[styles.continueBar, { backgroundColor: barColor }]} />
       <View style={styles.continueBody}>
         <View style={styles.continueMeta}>
-          <Text style={[styles.continueSuper, { color: colors.mutedForeground }]}>
-            CONTINUE READING
-          </Text>
+          <Text style={[styles.continueSuper, { color: colors.mutedForeground }]}>CONTINUE READING</Text>
           <View style={[styles.testamentPill, { backgroundColor: isOT ? colors.otColor + "22" : colors.ntColor + "22" }]}>
             <Text style={[styles.testamentPillText, { color: isOT ? colors.otColor : colors.ntColor }]}>
               {isOT ? "OT" : "NT"}
@@ -123,6 +176,16 @@ function HistoryRow({ item, colors, isLast }: { item: LastRead; colors: ReturnTy
   );
 }
 
+// ── Featured passages ─────────────────────────────────────────────────────────
+const FEATURED = [
+  { book: "Psalms",    bookId: 19, chapter: 23, desc: "The LORD is my shepherd" },
+  { book: "Isaiah",    bookId: 23, chapter: 53, desc: "The suffering servant" },
+  { book: "John",      bookId: 43, chapter: 1,  desc: "The Word became flesh" },
+  { book: "Romans",    bookId: 45, chapter: 8,  desc: "No condemnation in Christ" },
+  { book: "Matthew",   bookId: 40, chapter: 5,  desc: "The Sermon on the Mount" },
+  { book: "Genesis",   bookId: 1,  chapter: 1,  desc: "In the beginning" },
+];
+
 // ── Screen ────────────────────────────────────────────────────────────────────
 export default function HomeScreen() {
   const colors = useColors();
@@ -144,7 +207,6 @@ export default function HomeScreen() {
     ]);
   };
 
-  // History excludes the first entry (shown in Continue card) — show up to 5 more
   const historyItems = recentlyRead.slice(lastRead ? 1 : 0, 6);
 
   return (
@@ -160,6 +222,9 @@ export default function HomeScreen() {
           {translation.toUpperCase()}
         </Text>
       </View>
+
+      {/* ── Verse of the Day ── */}
+      <VerseOfDayCard colors={colors} />
 
       <View style={[styles.rule, { backgroundColor: colors.border }]} />
 
@@ -259,13 +324,39 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingHorizontal: 24 },
 
-  heroRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginBottom: 16 },
+  heroRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "baseline",
+    marginBottom: 16,
+  },
   heroTitle: { fontSize: 30, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
   translationLabel: { fontSize: 13, fontFamily: "Inter_400Regular", letterSpacing: 1 },
 
   rule: { height: StyleSheet.hairlineWidth },
 
-  /* Continue card */
+  // ── Verse of the Day ──
+  vodCard: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    padding: 18,
+    marginBottom: 16,
+    gap: 12,
+  },
+  vodTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  vodDate: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 1.4 },
+  vodBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 },
+  vodDot: { width: 6, height: 6, borderRadius: 3 },
+  vodBadgeText: { fontSize: 10, fontFamily: "Inter_600SemiBold", letterSpacing: 0.5 },
+  vodVerse: { fontSize: 16, fontFamily: "Lora_400Regular_Italic", lineHeight: 26 },
+  vodSkeleton: { gap: 8, paddingVertical: 4 },
+  vodSkLine: { height: 14, borderRadius: 7 },
+  vodBottomRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  vodRef: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 1 },
+  vodReadRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  vodReadText: { fontSize: 12, fontFamily: "Inter_500Medium" },
+
+  // ── Continue card ──
   continueCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -273,7 +364,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: "hidden",
     marginVertical: 14,
-    gap: 0,
     paddingRight: 16,
   },
   continueBar: { width: 4, alignSelf: "stretch" },
@@ -287,27 +377,22 @@ const styles = StyleSheet.create({
   continueTitle: { fontSize: 13, fontFamily: "Lora_400Regular_Italic" },
   continueSub: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 4 },
 
-  /* Get started row */
+  // ── Get started ──
   getStartedRow: { flexDirection: "row", alignItems: "center", paddingVertical: 18 },
 
-  /* Quick actions */
+  // ── Quick actions ──
   quickRow: { flexDirection: "row", alignItems: "center", paddingVertical: 14 },
   quickItem: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, paddingVertical: 4 },
   quickDivider: { width: StyleSheet.hairlineWidth, height: 20 },
   quickText: { fontSize: 14, fontFamily: "Inter_400Regular" },
 
-  /* Section label */
+  // ── Section labels ──
   sectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 18, paddingBottom: 10 },
   sectionLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 1.2 },
   clearBtn: { fontSize: 12, fontFamily: "Inter_400Regular" },
 
-  /* History card */
-  histCard: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
-    overflow: "hidden",
-    marginBottom: 16,
-  },
+  // ── History ──
+  histCard: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, overflow: "hidden", marginBottom: 16 },
   histRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
   histDot: { width: 8, height: 8, borderRadius: 4 },
   histMain: { flex: 1, gap: 2 },
@@ -317,7 +402,7 @@ const styles = StyleSheet.create({
   histTime: { fontSize: 11, fontFamily: "Inter_400Regular" },
   histTrans: { fontSize: 10, fontFamily: "Inter_500Medium", letterSpacing: 0.5 },
 
-  /* Passages */
+  // ── Passages ──
   passageRow: { flexDirection: "row", alignItems: "center", paddingVertical: 13, gap: 12 },
   passageRef: { fontSize: 15, fontFamily: "Inter_500Medium", marginBottom: 2 },
   passageDesc: { fontSize: 12, fontFamily: "Inter_400Regular" },
