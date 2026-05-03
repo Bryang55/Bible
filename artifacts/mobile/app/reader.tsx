@@ -216,6 +216,20 @@ export default function ReaderScreen() {
     setWatchVisible(true);
   }, []);
 
+  const handleJournal = useCallback((verse: number, verseText: string) => {
+    if (!book) return;
+    router.push({
+      pathname: "/journal-entry",
+      params: {
+        id: "new",
+        verseRef: `${book.name} ${localChapter}:${verse}`,
+        bookName: book.name,
+        chapter: String(localChapter),
+        verse: String(verse),
+      },
+    });
+  }, [book, localChapter]);
+
   const toggleParallel = () => {
     Haptics.selectionAsync();
     setParallel((p) => !p);
@@ -570,6 +584,7 @@ export default function ReaderScreen() {
                           onCrossRef={handleCrossRef}
                           onWatch={handleWatch}
                           onTag={(verseNum, text) => setTagModalInfo({ verse: verseNum, text })}
+                          onJournal={handleJournal}
                         />
                       ))}
                       <PageFooter book={book} ch={ch} translation={translation} colors={colors} />

@@ -35,6 +35,7 @@ interface Props {
   onCrossRef: (verse: number) => void;
   onWatch: (verse: number) => void;
   onTag: (verse: number, text: string) => void;
+  onJournal: (verse: number, text: string) => void;
 }
 
 const ALL_COLORS: HighlightColor[] = ["yellow", "green", "blue", "pink", "purple"];
@@ -55,6 +56,7 @@ export default function VerseItem({
   onCrossRef,
   onWatch,
   onTag,
+  onJournal,
 }: Props) {
   const colors = useColors();
   const isDark = useColorScheme() === "dark";
@@ -124,6 +126,13 @@ export default function VerseItem({
     Haptics.selectionAsync();
     onTag(verse, text);
   }, [verse, text, onTag]);
+
+  const handleJournal = useCallback(() => {
+    setShowActions(false);
+    setShowColorPicker(false);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    onJournal(verse, text);
+  }, [verse, text, onJournal]);
 
   const handleHighlightBtn = useCallback(() => {
     Haptics.selectionAsync();
@@ -286,6 +295,13 @@ export default function VerseItem({
           <Pressable onPress={handleWatch} style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}>
             <Feather name="play-circle" size={13} color="#FF0000" />
             <Text style={[styles.actionText, { color: colors.foreground }]}>Watch</Text>
+          </Pressable>
+
+          <Text style={[styles.actionSep, { color: colors.border }]}>|</Text>
+
+          <Pressable onPress={handleJournal} style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}>
+            <Feather name="book-open" size={13} color={colors.mutedForeground} />
+            <Text style={[styles.actionText, { color: colors.foreground }]}>Journal</Text>
           </Pressable>
         </View>
       )}
