@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { getBookById, TRANSLATIONS, type BibleBook } from "@/constants/bible";
+import { getChapterTitle } from "@/constants/chapterTitles";
 import { useBible, getFontSize } from "@/context/BibleContext";
 import { fetchChapter, type BibleVerse } from "@/services/bibleApi";
 import CrossRefModal from "@/components/CrossRefModal";
@@ -226,13 +227,23 @@ export default function ReaderScreen() {
                   ]}
                 >
                   {/* ── Chapter heading ── */}
-                  <View style={styles.chapterHeading}>
-                    <Text style={[styles.chapterBook, { color: colors.mutedForeground }]}>
-                      {book.name.toUpperCase()}
-                    </Text>
-                    <Text style={[styles.chapterNum, { color: colors.foreground }]}>{ch}</Text>
-                    <View style={[styles.headingRule, { backgroundColor: colors.border }]} />
-                  </View>
+                  {(() => {
+                    const title = getChapterTitle(book.id, ch);
+                    return (
+                      <View style={styles.chapterHeading}>
+                        <Text style={[styles.chapterBook, { color: colors.mutedForeground }]}>
+                          {book.name.toUpperCase()}
+                        </Text>
+                        <Text style={[styles.chapterNum, { color: colors.foreground }]}>{ch}</Text>
+                        {title ? (
+                          <Text style={[styles.chapterTitle, { color: colors.mutedForeground }]}>
+                            {title}
+                          </Text>
+                        ) : null}
+                        <View style={[styles.headingRule, { backgroundColor: colors.border, marginTop: title ? 14 : 0 }]} />
+                      </View>
+                    );
+                  })()}
 
                   {/* ── Parallel column header ── */}
                   {parallel && (
@@ -444,7 +455,8 @@ const styles = StyleSheet.create({
   /* Chapter heading */
   chapterHeading: { alignItems: "center", paddingTop: 36, paddingBottom: 20 },
   chapterBook: { fontSize: 10, fontFamily: "Inter_600SemiBold", letterSpacing: 3, marginBottom: 8 },
-  chapterNum: { fontSize: 48, fontFamily: "Inter_700Bold", lineHeight: 52, marginBottom: 16, letterSpacing: -1 },
+  chapterNum: { fontSize: 48, fontFamily: "Inter_700Bold", lineHeight: 52, marginBottom: 10, letterSpacing: -1 },
+  chapterTitle: { fontSize: 13, fontFamily: "Lora_400Regular_Italic", letterSpacing: 0.2, textAlign: "center", paddingHorizontal: 32 },
   headingRule: { width: 40, height: StyleSheet.hairlineWidth },
 
   /* Parallel column header */
