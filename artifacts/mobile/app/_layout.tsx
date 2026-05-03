@@ -24,6 +24,7 @@ import { BibleProvider } from "@/context/BibleContext";
 import { BookmarksProvider } from "@/context/BookmarksContext";
 import { HighlightsProvider } from "@/context/HighlightsContext";
 import { TagsProvider } from "@/context/TagsContext";
+import { JournalProvider } from "@/context/JournalContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -44,6 +45,10 @@ function RootLayoutNav() {
       <Stack.Screen
         name="reader"
         options={{ title: "Reader", presentation: "card" }}
+      />
+      <Stack.Screen
+        name="journal-entry"
+        options={{ title: "Entry", presentation: "card" }}
       />
     </Stack>
   );
@@ -77,11 +82,13 @@ export default function RootLayout() {
             <BookmarksProvider>
               <HighlightsProvider>
               <TagsProvider>
+              <JournalProvider>
                 <GestureHandlerRootView style={{ flex: 1 }}>
                   <KeyboardProvider>
                     <RootLayoutNav />
                   </KeyboardProvider>
                 </GestureHandlerRootView>
+              </JournalProvider>
               </TagsProvider>
               </HighlightsProvider>
             </BookmarksProvider>

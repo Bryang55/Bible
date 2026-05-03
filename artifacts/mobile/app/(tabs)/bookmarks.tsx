@@ -11,6 +11,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   useColorScheme,
   View,
 } from "react-native";
@@ -252,6 +253,7 @@ export default function BookmarksScreen() {
   const [segment, setSegment] = useState<Segment>("bookmarks");
   const [testamentFilter, setTestamentFilter] = useState<Testament>("All");
   const [colorFilter, setColorFilter] = useState<HighlightColor | "all">("all");
+  const [collSearch, setCollSearch] = useState("");
 
   const slideAnim = useRef(new Animated.Value(0)).current;
   const segmentRef = useRef<Segment>("bookmarks");
@@ -387,6 +389,21 @@ export default function BookmarksScreen() {
           </View>
         )}
 
+        {/* Collections: search bar */}
+        {segment === "collections" && tags.length > 0 && (
+          <View style={[styles.searchWrap, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+            <Feather name="search" size={13} color={colors.mutedForeground} />
+            <TextInput
+              style={[styles.searchInput, { color: colors.foreground }]}
+              placeholder="Search verses in collections…"
+              placeholderTextColor={colors.mutedForeground}
+              value={collSearch}
+              onChangeText={setCollSearch}
+              clearButtonMode="while-editing"
+            />
+          </View>
+        )}
+
         {/* Highlights: color filter */}
         {segment === "highlights" && (
           <View style={styles.colorFilterRow}>
@@ -504,7 +521,13 @@ export default function BookmarksScreen() {
             />
           ) : (
             tags.map(tag => {
-              const verses = taggedVerses.filter(v => v.tags.includes(tag.id));
+              const q = collSearch.trim().toLowerCase();
+              const verses = taggedVerses.filter(v =>
+                v.tags.includes(tag.id) &&
+                (!q ||
+                  v.verseText.toLowerCase().includes(q) ||
+                  `${v.bookName} ${v.chapter}:${v.verse}`.toLowerCase().includes(q))
+              );
               return (
                 <View key={tag.id} style={styles.collectionGroup}>
                   <CollectionHeader
@@ -604,6 +627,25 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   segmentLabel: { fontSize: 11 },
+
+  /* Search bar (collections) */
+  searchWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: 10,
+    marginBottom: 2,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    padding: 0,
+  },
 
   /* OT/NT filter */
   filterRow: { flexDirection: "row", marginTop: 10, gap: 0 },
