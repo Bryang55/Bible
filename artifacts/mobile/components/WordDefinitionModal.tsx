@@ -62,9 +62,9 @@ interface Props {
 }
 
 function getLang(translation: string): "es" | "pt" | "fr" | "en" {
-  if (["rvr60", "nvi"].includes(translation.toLowerCase())) return "es";
+  if (["rvr60", "rvr1960", "nvi"].includes(translation.toLowerCase())) return "es";
   if (["acf", "arc"].includes(translation.toLowerCase())) return "pt";
-  if (["lsg", "neg"].includes(translation.toLowerCase())) return "fr";
+  if (["lsg", "neg", "neg1979"].includes(translation.toLowerCase())) return "fr";
   return "en";
 }
 

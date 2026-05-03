@@ -129,6 +129,7 @@ export default function CrossRefModal({ book, chapter, verse, visible, onClose }
           bookId: String(ref.bookId),
           bookName: ref.bookName,
           chapter: String(ref.chapter),
+          backLabel: "Refs",
         },
       });
     }, 280);
