@@ -23,6 +23,7 @@ const colors = {
     verseNumber: "#8B6914",
     originalLanguage: "#4A2C82",
     highlight: "#FFF3CD",
+    definitionColor: "#2A8FA8",
   },
   dark: {
     text: "#F5E6C8",
@@ -48,6 +49,7 @@ const colors = {
     verseNumber: "#C9A84C",
     originalLanguage: "#B088E8",
     highlight: "#2A3D1A",
+    definitionColor: "#5BBDD4",
   },
   radius: 12,
 };
