@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { type BibleBook, isCommonWord } from "@/constants/bible";
+import { hasCrossRefs } from "@/constants/crossRefs";
 import { useBookmarks } from "@/context/BookmarksContext";
 import { useColors } from "@/hooks/useColors";
 
@@ -22,6 +23,7 @@ interface Props {
   fontSize: number;
   onVerseTap: (verse: number) => void;
   onWordTap: (word: string) => void;
+  onCrossRef: (verse: number) => void;
 }
 
 export default function VerseItem({
@@ -33,12 +35,14 @@ export default function VerseItem({
   fontSize,
   onVerseTap,
   onWordTap,
+  onCrossRef,
 }: Props) {
   const colors = useColors();
   const { isBookmarked, addBookmark, removeBookmark, getBookmarkId } = useBookmarks();
   const [showActions, setShowActions] = useState(false);
 
   const bookmarked = isBookmarked(book.id, chapter, verse);
+  const hasCrossRef = hasCrossRefs(book.id, chapter, verse);
 
   const handleVerseTap = useCallback(() => {
     Haptics.selectionAsync();
@@ -61,14 +65,20 @@ export default function VerseItem({
     setShowActions(false);
   }, [bookmarked, book, chapter, verse, text, translation, addBookmark, removeBookmark, getBookmarkId]);
 
+  const handleCrossRef = useCallback(() => {
+    setShowActions(false);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    onCrossRef(verse);
+  }, [verse, onCrossRef]);
+
   const words = text.trim().split(/(\s+)/);
   const lineHeight = fontSize * 1.9;
 
   const verseNumStyle: TextStyle = {
-    color: colors.mutedForeground,
+    color: hasCrossRef ? colors.accent : colors.mutedForeground,
     fontSize: fontSize * 0.68,
-    fontFamily: "Inter_400Regular",
-    lineHeight: lineHeight,
+    fontFamily: hasCrossRef ? "Inter_600SemiBold" : "Inter_400Regular",
+    lineHeight,
     paddingRight: 6,
     paddingTop: (lineHeight - fontSize) / 4,
   };
@@ -79,11 +89,13 @@ export default function VerseItem({
       style={({ pressed }) => [
         styles.container,
         pressed && { backgroundColor: colors.muted },
-        bookmarked && { borderLeftWidth: 2, borderLeftColor: colors.accent },
+        bookmarked && styles.bookmarked,
+        bookmarked && { borderLeftColor: colors.accent },
       ]}
     >
       <View style={styles.row}>
         <Text style={verseNumStyle}>{verse}</Text>
+
         <View style={styles.wordsWrap}>
           {words.map((token, i) => {
             if (/^\s+$/.test(token)) {
@@ -100,10 +112,8 @@ export default function VerseItem({
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   onWordTap(clean);
                 }}
-                delayLongPress={380}
-                style={({ pressed }) => [
-                  pressed && !isCommon && styles.wordPressed,
-                ]}
+                delayLongPress={400}
+                style={({ pressed }) => [pressed && !isCommon && styles.wordPressed]}
               >
                 <Text
                   style={{
@@ -122,17 +132,47 @@ export default function VerseItem({
         </View>
       </View>
 
+      {/* Actions row */}
       {showActions && (
         <View style={[styles.actions, { borderTopColor: colors.border }]}>
-          <Pressable onPress={handleLanguage} style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}>
+          <Pressable
+            onPress={handleLanguage}
+            style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}
+          >
             <Feather name="globe" size={13} color={colors.mutedForeground} />
             <Text style={[styles.actionText, { color: colors.foreground }]}>Languages</Text>
           </Pressable>
+
           <Text style={[styles.actionSep, { color: colors.border }]}>|</Text>
-          <Pressable onPress={handleBookmark} style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}>
+
+          <Pressable
+            onPress={handleBookmark}
+            style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}
+          >
             <Feather name="bookmark" size={13} color={colors.mutedForeground} />
             <Text style={[styles.actionText, { color: colors.foreground }]}>
-              {bookmarked ? "Remove bookmark" : "Bookmark"}
+              {bookmarked ? "Remove" : "Bookmark"}
+            </Text>
+          </Pressable>
+
+          <Text style={[styles.actionSep, { color: colors.border }]}>|</Text>
+
+          <Pressable
+            onPress={handleCrossRef}
+            style={({ pressed }) => [styles.actionBtn, { opacity: pressed ? 0.5 : 1 }]}
+          >
+            <Feather
+              name="git-branch"
+              size={13}
+              color={hasCrossRef ? colors.accent : colors.mutedForeground}
+            />
+            <Text
+              style={[
+                styles.actionText,
+                { color: hasCrossRef ? colors.foreground : colors.mutedForeground },
+              ]}
+            >
+              References{hasCrossRef ? "" : " —"}
             </Text>
           </Pressable>
         </View>
@@ -146,22 +186,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 4,
   },
+  bookmarked: {
+    borderLeftWidth: 2,
+  },
   row: {
     flexDirection: "row",
     alignItems: "flex-start",
   },
+  verseNumPressed: { opacity: 0.4 },
   wordsWrap: {
     flex: 1,
     flexDirection: "row",
     flexWrap: "wrap",
   },
-  wordPressed: {
-    opacity: 0.4,
-  },
+  wordPressed: { opacity: 0.4 },
   actions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 0,
     marginTop: 8,
     paddingTop: 8,
     marginLeft: 20,
@@ -175,11 +216,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   actionText: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: "Inter_400Regular",
   },
   actionSep: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     fontSize: 14,
   },
 });

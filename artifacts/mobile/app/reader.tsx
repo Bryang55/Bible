@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getBookById, TRANSLATIONS, type BibleBook } from "@/constants/bible";
 import { useBible, getFontSize } from "@/context/BibleContext";
 import { fetchChapter, type BibleVerse } from "@/services/bibleApi";
+import CrossRefModal from "@/components/CrossRefModal";
 import LanguageModal from "@/components/LanguageModal";
 import VerseItem from "@/components/VerseItem";
 import WordDefinitionModal from "@/components/WordDefinitionModal";
@@ -56,6 +57,8 @@ export default function ReaderScreen() {
   const [selectedWord, setSelectedWord] = useState<string>("");
   const [langModalVisible, setLangModalVisible] = useState(false);
   const [wordModalVisible, setWordModalVisible] = useState(false);
+  const [crossRefVerse, setCrossRefVerse] = useState<number | null>(null);
+  const [crossRefVisible, setCrossRefVisible] = useState(false);
 
   const scrollRef = useRef<ScrollView>(null);
   const isTransitioningRef = useRef(false);
@@ -147,6 +150,11 @@ export default function ReaderScreen() {
     if (!word.trim()) return;
     setSelectedWord(word);
     setWordModalVisible(true);
+  }, []);
+
+  const handleCrossRef = useCallback((verse: number) => {
+    setCrossRefVerse(verse);
+    setCrossRefVisible(true);
   }, []);
 
   const toggleParallel = () => {
@@ -343,6 +351,7 @@ export default function ReaderScreen() {
                           fontSize={fontSize}
                           onVerseTap={handleVerseTap}
                           onWordTap={handleWordTap}
+                          onCrossRef={handleCrossRef}
                         />
                       ))}
                       <PageFooter book={book} ch={ch} translation={translation} colors={colors} />
@@ -392,6 +401,15 @@ export default function ReaderScreen() {
         <LanguageModal book={book} chapter={localChapter} verse={selectedVerse} visible={langModalVisible} onClose={() => setLangModalVisible(false)} />
       )}
       <WordDefinitionModal word={selectedWord} testament={book.testament} visible={wordModalVisible} onClose={() => setWordModalVisible(false)} />
+      {book && crossRefVerse !== null && (
+        <CrossRefModal
+          book={book}
+          chapter={localChapter}
+          verse={crossRefVerse}
+          visible={crossRefVisible}
+          onClose={() => setCrossRefVisible(false)}
+        />
+      )}
     </>
   );
 }
