@@ -1,3 +1,8 @@
+export interface KeyVerse {
+  ref: string;
+  text: string;
+}
+
 export interface RichEntry {
   strongs: string;
   language: "Greek" | "Hebrew" | "Aramaic";
@@ -14,6 +19,7 @@ export interface RichEntry {
   es?: string[];
   pt?: string[];
   fr?: string[];
+  keyVerses?: KeyVerse[];
 }
 
 // ─── NT GREEK ─────────────────────────────────────────────────────────────────
@@ -858,34 +864,292 @@ const OT_RICH: Record<string, RichEntry> = {
 
 };
 
+// ── Key verse data (KJV) ──────────────────────────────────────────────────
+
+const NT_KEY_VERSES: Record<string, KeyVerse[]> = {
+  love: [
+    { ref: "John 3:16", text: "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life." },
+    { ref: "1 John 4:8", text: "He that loveth not knoweth not God; for God is love." },
+    { ref: "1 Cor 13:4–7", text: "Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up… Beareth all things, believeth all things, hopeth all things, endureth all things." },
+    { ref: "Rom 8:38–39", text: "I am persuaded, that neither death, nor life… nor any other creature, shall be able to separate us from the love of God, which is in Christ Jesus our Lord." },
+  ],
+  baptize: [
+    { ref: "Matt 28:19", text: "Go ye therefore, and teach all nations, baptizing them in the name of the Father, and of the Son, and of the Holy Ghost." },
+    { ref: "Acts 2:38", text: "Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins, and ye shall receive the gift of the Holy Ghost." },
+    { ref: "Mark 1:8", text: "I indeed have baptized you with water: but he shall baptize you with the Holy Ghost." },
+  ],
+  baptized: [
+    { ref: "Matt 3:16–17", text: "And Jesus, when he was baptized, went up straightway out of the water: and, lo, the heavens were opened unto him… And lo a voice from heaven, saying, This is my beloved Son, in whom I am well pleased." },
+    { ref: "Rom 6:3–4", text: "Know ye not, that so many of us as were baptized into Jesus Christ were baptized into his death? Therefore we are buried with him by baptism into death: that like as Christ was raised up from the dead… even so we also should walk in newness of life." },
+    { ref: "Gal 3:27", text: "For as many of you as have been baptized into Christ have put on Christ." },
+  ],
+  baptizing: [
+    { ref: "John 3:23", text: "And John also was baptizing in Aenon near to Salim, because there was much water there: and they came, and were baptized." },
+    { ref: "Matt 3:1–2", text: "In those days came John the Baptist, preaching in the wilderness of Judaea, and saying, Repent ye: for the kingdom of heaven is at hand." },
+  ],
+  word: [
+    { ref: "John 1:1", text: "In the beginning was the Word, and the Word was with God, and the Word was God." },
+    { ref: "John 1:14", text: "And the Word was made flesh, and dwelt among us, (and we beheld his glory, the glory as of the only begotten of the Father,) full of grace and truth." },
+    { ref: "Heb 4:12", text: "For the word of God is quick, and powerful, and sharper than any twoedged sword, piercing even to the dividing asunder of soul and spirit, and of the joints and marrow, and is a discerner of the thoughts and intents of the heart." },
+    { ref: "Rev 19:13", text: "And he was clothed with a vesture dipped in blood: and his name is called The Word of God." },
+  ],
+  spirit: [
+    { ref: "John 3:5–6", text: "Jesus answered, Verily, verily, I say unto thee, Except a man be born of water and of the Spirit, he cannot enter into the kingdom of God. That which is born of the flesh is flesh; and that which is born of the Spirit is spirit." },
+    { ref: "John 14:26", text: "But the Comforter, which is the Holy Ghost, whom the Father will send in my name, he shall teach you all things, and bring all things to your remembrance, whatsoever I have said unto you." },
+    { ref: "Gal 5:22–23", text: "But the fruit of the Spirit is love, joy, peace, longsuffering, gentleness, goodness, faith, meekness, temperance: against such there is no law." },
+    { ref: "Rom 8:26", text: "Likewise the Spirit also helpeth our infirmities: for we know not what we should pray for as we ought: but the Spirit itself maketh intercession for us with groanings which cannot be uttered." },
+  ],
+  grace: [
+    { ref: "Eph 2:8–9", text: "For by grace are ye saved through faith; and that not of yourselves: it is the gift of God: not of works, lest any man should boast." },
+    { ref: "John 1:14", text: "And the Word was made flesh, and dwelt among us… full of grace and truth." },
+    { ref: "2 Cor 12:9", text: "And he said unto me, My grace is sufficient for thee: for my strength is made perfect in weakness. Most gladly therefore will I rather glory in my infirmities, that the power of Christ may rest upon me." },
+    { ref: "Rom 5:1–2", text: "Therefore being justified by faith, we have peace with God through our Lord Jesus Christ: by whom also we have access by faith into this grace wherein we stand, and rejoice in hope of the glory of God." },
+  ],
+  faith: [
+    { ref: "Heb 11:1", text: "Now faith is the substance of things hoped for, the evidence of things not seen." },
+    { ref: "Rom 1:17", text: "For therein is the righteousness of God revealed from faith to faith: as it is written, The just shall live by faith." },
+    { ref: "Eph 2:8–9", text: "For by grace are ye saved through faith; and that not of yourselves: it is the gift of God: not of works, lest any man should boast." },
+    { ref: "Heb 11:6", text: "But without faith it is impossible to please him: for he that cometh to God must believe that he is, and that he is a rewarder of them that diligently seek him." },
+  ],
+  peace: [
+    { ref: "John 14:27", text: "Peace I leave with you, my peace I give unto you: not as the world giveth, give I unto you. Let not your heart be troubled, neither let it be afraid." },
+    { ref: "Phil 4:7", text: "And the peace of God, which passeth all understanding, shall keep your hearts and minds through Christ Jesus." },
+    { ref: "Rom 5:1", text: "Therefore being justified by faith, we have peace with God through our Lord Jesus Christ." },
+    { ref: "Eph 2:14", text: "For he is our peace, who hath made both one, and hath broken down the middle wall of partition between us." },
+  ],
+  truth: [
+    { ref: "John 14:6", text: "Jesus saith unto him, I am the way, the truth, and the life: no man cometh unto the Father, but by me." },
+    { ref: "John 8:32", text: "And ye shall know the truth, and the truth shall make you free." },
+    { ref: "John 17:17", text: "Sanctify them through thy truth: thy word is truth." },
+    { ref: "John 18:37–38", text: "Pilate therefore said unto him, Art thou a king then? Jesus answered, Thou sayest that I am a king. To this end was I born, and for this cause came I into the world, that I should bear witness unto the truth." },
+  ],
+  life: [
+    { ref: "John 3:16", text: "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life." },
+    { ref: "John 10:10", text: "The thief cometh not, but for to steal, and to kill, and to destroy: I am come that they might have life, and that they might have it more abundantly." },
+    { ref: "John 11:25", text: "Jesus said unto her, I am the resurrection, and the life: he that believeth in me, though he were dead, yet shall he live." },
+    { ref: "Rom 6:23", text: "For the wages of sin is death; but the gift of God is eternal life through Jesus Christ our Lord." },
+  ],
+  light: [
+    { ref: "John 1:4–5", text: "In him was life; and the life was the light of men. And the light shineth in darkness; and the darkness comprehended it not." },
+    { ref: "John 8:12", text: "Then spake Jesus again unto them, saying, I am the light of the world: he that followeth me shall not walk in darkness, but shall have the light of life." },
+    { ref: "Matt 5:14", text: "Ye are the light of the world. A city that is set on an hill cannot be hid." },
+    { ref: "1 John 1:5", text: "This then is the message which we have heard of him, and declare unto you, that God is light, and in him is no darkness at all." },
+  ],
+  holy: [
+    { ref: "Rev 4:8", text: "And the four beasts… rest not day and night, saying, Holy, holy, holy, Lord God Almighty, which was, and is, and is to come." },
+    { ref: "1 Pet 1:15–16", text: "But as he which hath called you is holy, so be ye holy in all manner of conversation; because it is written, Be ye holy; for I am holy." },
+    { ref: "Heb 12:14", text: "Follow peace with all men, and holiness, without which no man shall see the Lord." },
+  ],
+  glory: [
+    { ref: "John 1:14", text: "And the Word was made flesh, and dwelt among us, (and we beheld his glory, the glory as of the only begotten of the Father,) full of grace and truth." },
+    { ref: "Rom 3:23", text: "For all have sinned, and come short of the glory of God." },
+    { ref: "Rom 8:18", text: "For I reckon that the sufferings of this present time are not worthy to be compared with the glory which shall be revealed in us." },
+    { ref: "2 Cor 3:18", text: "But we all, with open face beholding as in a glass the glory of the Lord, are changed into the same image from glory to glory, even as by the Spirit of the Lord." },
+  ],
+  repent: [
+    { ref: "Mark 1:14–15", text: "Now after that John was put in prison, Jesus came into Galilee, preaching the gospel of the kingdom of God, and saying, The time is fulfilled, and the kingdom of God is at hand: repent ye, and believe the gospel." },
+    { ref: "Acts 17:30", text: "And the times of this ignorance God winked at; but now commandeth all men every where to repent." },
+    { ref: "2 Cor 7:10", text: "For godly sorrow worketh repentance to salvation not to be repented of: but the sorrow of the world worketh death." },
+  ],
+  gospel: [
+    { ref: "Mark 1:1", text: "The beginning of the gospel of Jesus Christ, the Son of God." },
+    { ref: "Rom 1:16", text: "For I am not ashamed of the gospel of Christ: for it is the power of God unto salvation to every one that believeth; to the Jew first, and also to the Greek." },
+    { ref: "1 Cor 15:3–4", text: "For I delivered unto you first of all that which I also received, how that Christ died for our sins according to the scriptures; and that he was buried, and that he rose again the third day according to the scriptures." },
+  ],
+  righteousness: [
+    { ref: "Rom 3:21–22", text: "But now the righteousness of God without the law is manifested, being witnessed by the law and the prophets; even the righteousness of God which is by faith of Jesus Christ unto all and upon all them that believe." },
+    { ref: "2 Cor 5:21", text: "For he hath made him to be sin for us, who knew no sin; that we might be made the righteousness of God in him." },
+    { ref: "Rom 1:17", text: "For therein is the righteousness of God revealed from faith to faith: as it is written, The just shall live by faith." },
+  ],
+  salvation: [
+    { ref: "Acts 4:12", text: "Neither is there salvation in any other: for there is none other name under heaven given among men, whereby we must be saved." },
+    { ref: "Eph 2:8–9", text: "For by grace are ye saved through faith; and that not of yourselves: it is the gift of God: not of works, lest any man should boast." },
+    { ref: "Rom 1:16", text: "For I am not ashamed of the gospel of Christ: for it is the power of God unto salvation to every one that believeth." },
+  ],
+  church: [
+    { ref: "Matt 16:18", text: "And I say also unto thee, That thou art Peter, and upon this rock I will build my church; and the gates of hell shall not prevail against it." },
+    { ref: "Eph 1:22–23", text: "And hath put all things under his feet, and gave him to be the head over all things to the church, which is his body, the fulness of him that filleth all in all." },
+    { ref: "Eph 5:25", text: "Husbands, love your wives, even as Christ also loved the church, and gave himself for it." },
+  ],
+  kingdom: [
+    { ref: "Matt 6:33", text: "But seek ye first the kingdom of God, and his righteousness; and all these things shall be added unto you." },
+    { ref: "Matt 5:3", text: "Blessed are the poor in spirit: for theirs is the kingdom of heaven." },
+    { ref: "Luke 17:21", text: "Neither shall they say, Lo here! or, lo there! for, behold, the kingdom of God is within you." },
+    { ref: "Rom 14:17", text: "For the kingdom of God is not meat and drink; but righteousness, and peace, and joy in the Holy Ghost." },
+  ],
+  covenant: [
+    { ref: "Luke 22:20", text: "Likewise also the cup after supper, saying, This cup is the new testament in my blood, which is shed for you." },
+    { ref: "Heb 8:6", text: "But now hath he obtained a more excellent ministry, by how much also he is the mediator of a better covenant, which was established upon better promises." },
+    { ref: "Heb 9:15", text: "And for this cause he is the mediator of the new testament, that by means of death, for the redemption of the transgressions that were under the first testament, they which are called might receive the promise of eternal inheritance." },
+  ],
+  create: [
+    { ref: "John 1:3", text: "All things were made by him; and without him was not any thing made that was made." },
+    { ref: "Col 1:16", text: "For by him were all things created, that are in heaven, and that are in earth, visible and invisible… all things were created by him, and for him." },
+    { ref: "Eph 2:10", text: "For we are his workmanship, created in Christ Jesus unto good works, which God hath before ordained that we should walk in them." },
+  ],
+  created: [
+    { ref: "Col 1:16", text: "For by him were all things created, that are in heaven, and that are in earth, visible and invisible… all things were created by him, and for him." },
+    { ref: "Eph 2:10", text: "For we are his workmanship, created in Christ Jesus unto good works, which God hath before ordained that we should walk in them." },
+    { ref: "2 Cor 5:17", text: "Therefore if any man be in Christ, he is a new creature: old things are passed away; behold, all things are become new." },
+  ],
+  law: [
+    { ref: "Matt 5:17", text: "Think not that I am come to destroy the law, or the prophets: I am not come to destroy, but to fulfil." },
+    { ref: "Gal 3:24", text: "Wherefore the law was our schoolmaster to bring us unto Christ, that we might be justified by faith." },
+    { ref: "Rom 10:4", text: "For Christ is the end of the law for righteousness to every one that believeth." },
+  ],
+  teacher: [
+    { ref: "John 3:2", text: "The same came to Jesus by night, and said unto him, Rabbi, we know that thou art a teacher come from God: for no man can do these miracles that thou doest, except God be with him." },
+    { ref: "John 13:13–14", text: "Ye call me Master and Lord: and ye say well; for so I am. If I then, your Lord and Master, have washed your feet; ye also ought to wash one another's feet." },
+  ],
+  born: [
+    { ref: "John 3:3", text: "Jesus answered and said unto him, Verily, verily, I say unto thee, Except a man be born again, he cannot see the kingdom of God." },
+    { ref: "John 3:5–6", text: "Jesus answered, Verily, verily, I say unto thee, Except a man be born of water and of the Spirit, he cannot enter into the kingdom of God. That which is born of the flesh is flesh; and that which is born of the Spirit is spirit." },
+    { ref: "1 John 4:7", text: "Beloved, let us love one another: for love is of God; and every one that loveth is born of God, and knoweth God." },
+  ],
+  verily: [
+    { ref: "John 3:3", text: "Verily, verily, I say unto thee, Except a man be born again, he cannot see the kingdom of God." },
+    { ref: "John 3:5", text: "Verily, verily, I say unto thee, Except a man be born of water and of the Spirit, he cannot enter into the kingdom of God." },
+    { ref: "John 8:34", text: "Verily, verily, I say unto you, Whosoever committeth sin is the servant of sin." },
+    { ref: "John 14:12", text: "Verily, verily, I say unto you, He that believeth on me, the works that I do shall he do also; and greater works than these shall he do." },
+  ],
+  answered: [
+    { ref: "John 3:3", text: "Jesus answered and said unto him, Verily, verily, I say unto thee, Except a man be born again, he cannot see the kingdom of God." },
+    { ref: "John 3:9–10", text: "Nicodemus answered and said unto him, How can these things be? Jesus answered and said unto him, Art thou a master of Israel, and knowest not these things?" },
+  ],
+};
+
+const OT_KEY_VERSES: Record<string, KeyVerse[]> = {
+  peace: [
+    { ref: "Isa 9:6–7", text: "For unto us a child is born, unto us a son is given… and his name shall be called Wonderful, Counsellor, The mighty God, The everlasting Father, The Prince of Peace." },
+    { ref: "Num 6:24–26", text: "The LORD bless thee, and keep thee: The LORD make his face shine upon thee, and be gracious unto thee: The LORD lift up his countenance upon thee, and give thee peace." },
+    { ref: "Jer 29:11", text: "For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end." },
+    { ref: "Ps 29:11", text: "The LORD will give strength unto his people; the LORD will bless his people with peace." },
+  ],
+  mercy: [
+    { ref: "Ps 136:1", text: "O give thanks unto the LORD; for he is good: for his mercy endureth for ever." },
+    { ref: "Lam 3:22–23", text: "It is of the LORD's mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness." },
+    { ref: "Mic 6:8", text: "He hath shewed thee, O man, what is good; and what doth the LORD require of thee, but to do justly, and to love mercy, and to walk humbly with thy God?" },
+    { ref: "Exod 34:6–7", text: "The LORD, The LORD God, merciful and gracious, longsuffering, and abundant in goodness and truth, keeping mercy for thousands, forgiving iniquity and transgression and sin." },
+  ],
+  lovingkindness: [
+    { ref: "Ps 136:1", text: "O give thanks unto the LORD; for he is good: for his mercy endureth for ever." },
+    { ref: "Lam 3:22–23", text: "It is of the LORD's mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness." },
+    { ref: "Jer 31:3", text: "The LORD hath appeared of old unto me, saying, Yea, I have loved thee with an everlasting love: therefore with lovingkindness have I drawn thee." },
+  ],
+  spirit: [
+    { ref: "Gen 1:2", text: "And the earth was without form, and void; and darkness was upon the face of the deep. And the Spirit of God moved upon the face of the waters." },
+    { ref: "Gen 2:7", text: "And the LORD God formed man of the dust of the ground, and breathed into his nostrils the breath of life; and man became a living soul." },
+    { ref: "Isa 11:2", text: "And the spirit of the LORD shall rest upon him, the spirit of wisdom and understanding, the spirit of counsel and might, the spirit of knowledge and of the fear of the LORD." },
+    { ref: "Ps 51:11", text: "Cast me not away from thy presence; and take not thy holy spirit from me." },
+  ],
+  holy: [
+    { ref: "Isa 6:3", text: "And one cried unto another, and said, Holy, holy, holy, is the LORD of hosts: the whole earth is full of his glory." },
+    { ref: "Lev 19:2", text: "Speak unto all the congregation of the children of Israel, and say unto them, Ye shall be holy: for I the LORD your God am holy." },
+    { ref: "Exod 15:11", text: "Who is like unto thee, O LORD, among the gods? who is like thee, glorious in holiness, fearful in praises, doing wonders?" },
+    { ref: "1 Sam 2:2", text: "There is none holy as the LORD: for there is none beside thee: neither is there any rock like our God." },
+  ],
+  glory: [
+    { ref: "Exod 33:18–19", text: "And he said, I beseech thee, shew me thy glory. And he said, I will make all my goodness pass before thee, and I will proclaim the name of the LORD before thee." },
+    { ref: "Isa 6:3", text: "And one cried unto another, and said, Holy, holy, holy, is the LORD of hosts: the whole earth is full of his glory." },
+    { ref: "Ps 19:1", text: "The heavens declare the glory of God; and the firmament sheweth his handywork." },
+    { ref: "Ezek 1:28", text: "This was the appearance of the likeness of the glory of the LORD. And when I saw it, I fell upon my face, and I heard a voice of one that spake." },
+  ],
+  truth: [
+    { ref: "Exod 34:6", text: "And the LORD passed by before him, and proclaimed, The LORD, The LORD God, merciful and gracious, longsuffering, and abundant in goodness and truth." },
+    { ref: "Ps 117:2", text: "For his merciful kindness is great toward us: and the truth of the LORD endureth for ever. Praise ye the LORD." },
+    { ref: "Ps 119:160", text: "Thy word is true from the beginning: and every one of thy righteous judgments endureth for ever." },
+    { ref: "Ps 25:5", text: "Lead me in thy truth, and teach me: for thou art the God of my salvation; on thee do I wait all the day." },
+  ],
+  light: [
+    { ref: "Gen 1:3–4", text: "And God said, Let there be light: and there was light. And God saw the light, that it was good: and God divided the light from the darkness." },
+    { ref: "Ps 27:1", text: "The LORD is my light and my salvation; whom shall I fear? the LORD is the strength of my life; of whom shall I be afraid?" },
+    { ref: "Isa 9:2", text: "The people that walked in darkness have seen a great light: they that dwell in the land of the shadow of death, upon them hath the light shined." },
+    { ref: "Ps 119:105", text: "Thy word is a lamp unto my feet, and a light unto my path." },
+  ],
+  love: [
+    { ref: "Jer 31:3", text: "The LORD hath appeared of old unto me, saying, Yea, I have loved thee with an everlasting love: therefore with lovingkindness have I drawn thee." },
+    { ref: "Deut 6:5", text: "And thou shalt love the LORD thy God with all thine heart, and with all thy soul, and with all thy might." },
+    { ref: "Hos 11:1", text: "When Israel was a child, then I loved him, and called my son out of Egypt." },
+    { ref: "Song 8:6–7", text: "Set me as a seal upon thine heart… for love is strong as death… Many waters cannot quench love, neither can the floods drown it." },
+  ],
+  covenant: [
+    { ref: "Gen 9:11", text: "And I will establish my covenant with you; neither shall all flesh be cut off any more by the waters of a flood; neither shall there any more be a flood to destroy the earth." },
+    { ref: "Jer 31:31–33", text: "Behold, the days come, saith the LORD, that I will make a new covenant with the house of Israel… I will put my law in their inward parts, and write it in their hearts; and will be their God, and they shall be my people." },
+    { ref: "Deut 7:9", text: "Know therefore that the LORD thy God, he is God, the faithful God, which keepeth covenant and mercy with them that love him and keep his commandments to a thousand generations." },
+    { ref: "Ps 105:8", text: "He hath remembered his covenant for ever, the word which he commanded to a thousand generations." },
+  ],
+  create: [
+    { ref: "Gen 1:1", text: "In the beginning God created the heaven and the earth." },
+    { ref: "Gen 1:27", text: "So God created man in his own image, in the image of God created he him; male and female created he them." },
+    { ref: "Ps 51:10", text: "Create in me a clean heart, O God; and renew a right spirit within me." },
+    { ref: "Isa 45:18", text: "For thus saith the LORD that created the heavens; God himself that formed the earth and made it… I am the LORD; and there is none else." },
+  ],
+  created: [
+    { ref: "Gen 1:1", text: "In the beginning God created the heaven and the earth." },
+    { ref: "Gen 1:27", text: "So God created man in his own image, in the image of God created he him; male and female created he them." },
+    { ref: "Isa 45:18", text: "For thus saith the LORD that created the heavens; God himself that formed the earth and made it… I am the LORD; and there is none else." },
+  ],
+  law: [
+    { ref: "Ps 1:1–2", text: "Blessed is the man that walketh not in the counsel of the ungodly… But his delight is in the law of the LORD; and in his law doth he meditate day and night." },
+    { ref: "Ps 119:105", text: "Thy word is a lamp unto my feet, and a light unto my path." },
+    { ref: "Josh 1:8", text: "This book of the law shall not depart out of thy mouth; but thou shalt meditate therein day and night… for then thou shalt make thy way prosperous, and then thou shalt have good success." },
+    { ref: "Deut 6:5–6", text: "And thou shalt love the LORD thy God with all thine heart… And these words, which I command thee this day, shall be in thine heart." },
+  ],
+  salvation: [
+    { ref: "Exod 15:2", text: "The LORD is my strength and song, and he is become my salvation: he is my God, and I will prepare him an habitation; my father's God, and I will exalt him." },
+    { ref: "Ps 27:1", text: "The LORD is my light and my salvation; whom shall I fear? the LORD is the strength of my life; of whom shall I be afraid?" },
+    { ref: "Isa 12:2", text: "Behold, God is my salvation; I will trust, and not be afraid: for the LORD JEHOVAH is my strength and my song; he also is become my salvation." },
+    { ref: "Ps 62:1–2", text: "Truly my soul waiteth upon God: from him cometh my salvation. He only is my rock and my salvation; he is my defence; I shall not be greatly moved." },
+  ],
+  righteousness: [
+    { ref: "Ps 89:14", text: "Justice and judgment are the habitation of thy throne: mercy and truth shall go before thy face." },
+    { ref: "Ps 145:17", text: "The LORD is righteous in all his ways, and holy in all his works." },
+    { ref: "Amos 5:24", text: "But let judgment run down as waters, and righteousness as a mighty stream." },
+    { ref: "Isa 61:10–11", text: "I will greatly rejoice in the LORD, my soul shall be joyful in my God; for he hath clothed me with the garments of salvation, he hath covered me with the robe of righteousness." },
+  ],
+  faith: [
+    { ref: "Hab 2:4", text: "Behold, his soul which is lifted up is not upright in him: but the just shall live by his faith." },
+    { ref: "Ps 119:90", text: "Thy faithfulness is unto all generations: thou hast established the earth, and it abideth." },
+    { ref: "Deut 7:9", text: "Know therefore that the LORD thy God, he is God, the faithful God, which keepeth covenant and mercy with them that love him." },
+    { ref: "Num 23:19", text: "God is not a man, that he should lie; neither the son of man, that he should repent: hath he said, and shall he not do it? or hath he spoken, and shall he not make it good?" },
+  ],
+};
+
 // ── Public lookup — ALWAYS uses the correct map for the testament ──────────
 
-function stripAndLookup(clean: string, map: Record<string, RichEntry>): RichEntry | null {
-  if (map[clean]) return map[clean];
-  // -s plural
-  if (clean.endsWith("s") && map[clean.slice(0, -1)]) return map[clean.slice(0, -1)];
-  // -ed
+function stripAndLookup(
+  clean: string,
+  entryMap: Record<string, RichEntry>,
+  verseMap: Record<string, KeyVerse[]>,
+): RichEntry | null {
+  const tryKey = (key: string): RichEntry | null => {
+    if (!entryMap[key]) return null;
+    const entry = entryMap[key];
+    const kv = verseMap[key] ?? verseMap[clean];
+    return kv ? { ...entry, keyVerses: kv } : entry;
+  };
+
+  const result = tryKey(clean);
+  if (result) return result;
+  if (clean.endsWith("s") && clean.length > 2) { const r = tryKey(clean.slice(0, -1)); if (r) return r; }
   if (clean.endsWith("ed") && clean.length > 4) {
     const b = clean.slice(0, -2);
-    if (map[b]) return map[b];
-    if (map[b + "e"]) return map[b + "e"];
+    const r = tryKey(b) ?? tryKey(b + "e");
+    if (r) return r;
   }
-  // -ing
   if (clean.endsWith("ing") && clean.length > 5) {
     const b = clean.slice(0, -3);
-    if (map[b]) return map[b];
-    if (map[b + "e"]) return map[b + "e"];
+    const r = tryKey(b) ?? tryKey(b + "e");
+    if (r) return r;
   }
-  // -ly
-  if (clean.endsWith("ly") && clean.length > 4 && map[clean.slice(0, -2)]) return map[clean.slice(0, -2)];
-  // -ness
-  if (clean.endsWith("ness") && clean.length > 6 && map[clean.slice(0, -4)]) return map[clean.slice(0, -4)];
+  if (clean.endsWith("ly") && clean.length > 4) { const r = tryKey(clean.slice(0, -2)); if (r) return r; }
+  if (clean.endsWith("ness") && clean.length > 6) { const r = tryKey(clean.slice(0, -4)); if (r) return r; }
   return null;
 }
 
 export function getRichEntry(word: string, testament: "OT" | "NT"): RichEntry | null {
   const clean = word.toLowerCase().replace(/[^a-z]/g, "");
   if (!clean) return null;
-  const map = testament === "NT" ? NT_RICH : OT_RICH;
-  return stripAndLookup(clean, map);
+  if (testament === "NT") return stripAndLookup(clean, NT_RICH, NT_KEY_VERSES);
+  return stripAndLookup(clean, OT_RICH, OT_KEY_VERSES);
 }

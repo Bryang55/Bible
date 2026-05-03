@@ -143,6 +143,22 @@ function RichContent({ rich, basic, lang, colors }: {
         </>
       )}
 
+      {/* ── Key Passages ── */}
+      {rich.keyVerses && rich.keyVerses.length > 0 && (
+        <>
+          <HairlineRule colors={colors} />
+          <View style={styles.section}>
+            <SectionLabel label="KEY PASSAGES" colors={colors} />
+            {rich.keyVerses.map((kv, i) => (
+              <View key={i} style={[styles.verseCard, { borderLeftColor: colors.accent, backgroundColor: colors.secondary }]}>
+                <Text style={[styles.verseRef, { color: colors.accent }]}>{kv.ref}</Text>
+                <Text style={[styles.verseText, { color: colors.foreground }]}>{kv.text}</Text>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+
       {/* ── English definitions side-by-side if currently showing non-English ── */}
       {lang !== "en" && rich.meanings.length > 0 && (
         <>
@@ -473,6 +489,25 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     lineHeight: 21,
     fontStyle: "italic",
+  },
+  verseCard: {
+    borderLeftWidth: 3,
+    borderRadius: 2,
+    paddingVertical: 10,
+    paddingLeft: 14,
+    paddingRight: 10,
+    gap: 4,
+  },
+  verseRef: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  verseText: {
+    fontSize: 14,
+    fontFamily: "Lora_400Regular",
+    lineHeight: 22,
   },
 
   // ── Basic content ──
