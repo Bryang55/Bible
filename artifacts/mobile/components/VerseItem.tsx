@@ -7,9 +7,10 @@ import {
   Text,
   View,
   type TextStyle,
+  type ViewStyle,
 } from "react-native";
 
-import { type BibleBook } from "@/constants/bible";
+import { type BibleBook, isCommonWord } from "@/constants/bible";
 import { useBookmarks } from "@/context/BookmarksContext";
 import { useColors } from "@/hooks/useColors";
 
@@ -43,6 +44,10 @@ export default function VerseItem({
   const handleVerseTap = useCallback(() => {
     Haptics.selectionAsync();
     setShowActions((v) => !v);
+  }, []);
+
+  const handleLanguage = useCallback(() => {
+    setShowActions(false);
     onVerseTap(verse);
   }, [verse, onVerseTap]);
 
@@ -64,50 +69,79 @@ export default function VerseItem({
     setShowActions(false);
   }, [bookmarked, book, chapter, verse, text, translation, addBookmark, removeBookmark, getBookmarkId]);
 
-  const words = text.trim().split(/\s+/);
+  const words = text.trim().split(/(\s+)/);
+  const isOT = book.testament === "OT";
 
   const verseNumStyle: TextStyle = {
     color: colors.verseNumber,
-    fontSize: fontSize * 0.75,
+    fontSize: fontSize * 0.72,
     fontFamily: "Inter_700Bold",
-    lineHeight: fontSize * 1.6,
+    lineHeight: fontSize * 1.8,
+    paddingRight: 4,
   };
 
-  const wordStyle: TextStyle = {
-    color: colors.foreground,
-    fontSize,
-    fontFamily: "Inter_400Regular",
-    lineHeight: fontSize * 1.7,
-  };
+  const lineHeight = fontSize * 1.85;
 
   return (
     <Pressable
       onPress={handleVerseTap}
       style={({ pressed }) => [
         styles.container,
-        {
-          backgroundColor: pressed ? colors.muted : "transparent",
-          borderRadius: 8,
-        },
+        bookmarked && { backgroundColor: colors.accent + "10" },
+        pressed && { backgroundColor: colors.muted },
       ]}
     >
-      <Text>
-        <Text style={verseNumStyle}>{verse} </Text>
-        {words.map((word, i) => (
-          <Text key={i}>
-            <Pressable
-              onLongPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                onWordTap(word.replace(/[^a-zA-Z]/g, ""));
-              }}
-              delayLongPress={400}
-            >
-              <Text style={wordStyle}>{word}</Text>
-            </Pressable>
-            {i < words.length - 1 ? <Text style={wordStyle}> </Text> : null}
-          </Text>
-        ))}
-      </Text>
+      <View style={styles.row}>
+        <Text style={verseNumStyle}>{verse}</Text>
+        <View style={[styles.wordsWrap, { paddingTop: (lineHeight - fontSize) / 4 }]}>
+          {words.map((token, i) => {
+            if (/^\s+$/.test(token)) {
+              return <Text key={i} style={{ fontSize, lineHeight }}>{token}</Text>;
+            }
+            const clean = token.replace(/[^a-zA-Z]/g, "");
+            const isCommon = isCommonWord(clean);
+
+            return (
+              <Pressable
+                key={i}
+                onLongPress={() => {
+                  if (clean.length < 2) return;
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  onWordTap(clean);
+                }}
+                delayLongPress={350}
+                style={({ pressed }) => [
+                  styles.wordPress,
+                  pressed && !isCommon && { backgroundColor: colors.accent + "25", borderRadius: 3 },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.wordText,
+                    {
+                      color: colors.foreground,
+                      fontSize,
+                      lineHeight,
+                      fontFamily: "Inter_400Regular",
+                    },
+                  ]}
+                >
+                  {token}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {bookmarked && (
+          <Feather
+            name="bookmark"
+            size={12}
+            color={colors.accent}
+            style={styles.bookmarkIcon}
+          />
+        )}
+      </View>
 
       {showActions && (
         <View
@@ -117,35 +151,31 @@ export default function VerseItem({
           ]}
         >
           <Pressable
-            onPress={handleBookmark}
-            style={[styles.actionBtn, { backgroundColor: colors.secondary }]}
+            onPress={handleLanguage}
+            style={[styles.actionBtn, { backgroundColor: isOT ? colors.otColor + "15" : colors.ntColor + "15" }]}
           >
-            <Feather
-              name={bookmarked ? "bookmark" : "bookmark"}
-              size={14}
-              color={bookmarked ? colors.accent : colors.mutedForeground}
-            />
-            <Text
-              style={[
-                styles.actionText,
-                { color: bookmarked ? colors.accent : colors.mutedForeground },
-              ]}
-            >
-              {bookmarked ? "Saved" : "Bookmark"}
+            <Feather name="globe" size={13} color={isOT ? colors.otColor : colors.ntColor} />
+            <Text style={[styles.actionText, { color: isOT ? colors.otColor : colors.ntColor }]}>
+              Hebrew / Greek / LXX
             </Text>
           </Pressable>
 
           <Pressable
-            onPress={() => {
-              Haptics.selectionAsync();
-              onVerseTap(verse);
-              setShowActions(false);
-            }}
-            style={[styles.actionBtn, { backgroundColor: colors.secondary }]}
+            onPress={handleBookmark}
+            style={[styles.actionBtn, { backgroundColor: colors.accent + "15" }]}
           >
-            <Feather name="globe" size={14} color={colors.mutedForeground} />
-            <Text style={[styles.actionText, { color: colors.mutedForeground }]}>
-              Languages
+            <Feather
+              name="bookmark"
+              size={13}
+              color={bookmarked ? colors.destructive : colors.accent}
+            />
+            <Text
+              style={[
+                styles.actionText,
+                { color: bookmarked ? colors.destructive : colors.accent },
+              ]}
+            >
+              {bookmarked ? "Remove" : "Bookmark"}
             </Text>
           </Pressable>
         </View>
@@ -156,21 +186,44 @@ export default function VerseItem({
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 6,
+    borderRadius: 4,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
+  wordsWrap: {
+    flex: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  wordPress: {
+    alignSelf: "flex-start",
+  },
+  wordText: {
+    includeFontPadding: false,
+    textAlignVertical: "top",
+  },
+  bookmarkIcon: {
+    marginTop: 4,
+    marginLeft: 4,
   },
   actions: {
     flexDirection: "row",
     gap: 8,
     marginTop: 8,
+    marginLeft: 20,
     padding: 8,
     borderRadius: 10,
     borderWidth: 1,
+    flexWrap: "wrap",
   },
   actionBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 5,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,

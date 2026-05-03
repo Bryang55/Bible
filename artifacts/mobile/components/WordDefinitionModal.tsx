@@ -6,14 +6,18 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { lookupWordDefinition, type StrongEntry } from "@/constants/bible";
+import { lookupWordDefinition, isCommonWord, type StrongEntry } from "@/constants/bible";
 import { useColors } from "@/hooks/useColors";
+
+const USE_NATIVE_DRIVER = Platform.OS !== "web";
 
 interface Props {
   word: string;
@@ -25,24 +29,25 @@ interface Props {
 export default function WordDefinitionModal({ word, testament, visible, onClose }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const slideAnim = React.useRef(new Animated.Value(300)).current;
+  const slideAnim = React.useRef(new Animated.Value(400)).current;
 
   const entry: StrongEntry | null = lookupWordDefinition(word, testament);
+  const common = isCommonWord(word);
 
   useEffect(() => {
     if (visible) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       Animated.spring(slideAnim, {
         toValue: 0,
-        useNativeDriver: true,
-        tension: 80,
-        friction: 12,
+        useNativeDriver: USE_NATIVE_DRIVER,
+        tension: 75,
+        friction: 11,
       }).start();
     } else {
       Animated.timing(slideAnim, {
-        toValue: 300,
-        duration: 220,
-        useNativeDriver: true,
+        toValue: 400,
+        duration: 200,
+        useNativeDriver: USE_NATIVE_DRIVER,
       }).start();
     }
   }, [visible, slideAnim]);
@@ -63,17 +68,18 @@ export default function WordDefinitionModal({ word, testament, visible, onClose 
               transform: [{ translateY: slideAnim }],
             },
           ]}
+          onStartShouldSetResponder={() => true}
         >
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
 
           <View style={styles.header}>
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={[styles.wordText, { color: colors.foreground }]}>
                 "{word}"
               </Text>
-              <View style={[styles.langBadge, { backgroundColor: langColor + "20" }]}>
+              <View style={[styles.langBadge, { backgroundColor: langColor + "18" }]}>
                 <Text style={[styles.langLabel, { color: langColor }]}>
-                  {languageLabel} Origin
+                  {languageLabel} • Strong's Concordance
                 </Text>
               </View>
             </View>
@@ -83,20 +89,22 @@ export default function WordDefinitionModal({ word, testament, visible, onClose 
           </View>
 
           {entry ? (
-            <View style={styles.body}>
-              <View style={[styles.strongRow, { backgroundColor: colors.secondary }]}>
-                <View>
-                  <Text style={[styles.strongNum, { color: colors.primary }]}>
-                    {entry.number}
-                  </Text>
-                  <Text style={[styles.translit, { color: colors.foreground }]}>
-                    {entry.transliteration}
-                  </Text>
-                </View>
-                <View style={[styles.posBadge, { backgroundColor: colors.accent + "30" }]}>
-                  <Text style={[styles.posText, { color: colors.accent }]}>
-                    {entry.pos}
-                  </Text>
+            <ScrollView showsVerticalScrollIndicator={false} style={styles.body}>
+              <View style={[styles.strongCard, { backgroundColor: colors.background, borderColor: langColor + "40" }]}>
+                <View style={styles.strongRow}>
+                  <View>
+                    <Text style={[styles.strongNum, { color: langColor }]}>
+                      {entry.number}
+                    </Text>
+                    <Text style={[styles.translit, { color: colors.foreground }]}>
+                      {entry.transliteration}
+                    </Text>
+                  </View>
+                  <View style={[styles.posBadge, { backgroundColor: langColor + "18" }]}>
+                    <Text style={[styles.posText, { color: langColor }]}>
+                      {entry.pos}
+                    </Text>
+                  </View>
                 </View>
               </View>
 
@@ -108,23 +116,45 @@ export default function WordDefinitionModal({ word, testament, visible, onClose 
               <Text style={[styles.definition, { color: colors.foreground }]}>
                 {entry.definition}
               </Text>
+            </ScrollView>
+          ) : common ? (
+            <View style={styles.noEntry}>
+              <View style={[styles.commonBadge, { backgroundColor: colors.secondary }]}>
+                <Text style={[styles.commonTitle, { color: colors.foreground }]}>
+                  Common {languageLabel} Word
+                </Text>
+              </View>
+              <Text style={[styles.noEntryText, { color: colors.mutedForeground }]}>
+                This is a common grammatical word (article, preposition, conjunction) that appears
+                thousands of times and carries basic structural meaning in the text.
+              </Text>
+              <Text style={[styles.noEntrySub, { color: colors.mutedForeground }]}>
+                Try long-pressing a more meaningful word like a noun, verb, or adjective.
+              </Text>
             </View>
           ) : (
             <View style={styles.noEntry}>
-              <Feather name="book-open" size={32} color={colors.mutedForeground} />
+              <View style={[styles.notFoundIcon, { backgroundColor: langColor + "15" }]}>
+                <Feather name="book-open" size={28} color={langColor} />
+              </View>
               <Text style={[styles.noEntryTitle, { color: colors.foreground }]}>
-                Word Not Found
+                Not in Current Dictionary
               </Text>
               <Text style={[styles.noEntryText, { color: colors.mutedForeground }]}>
-                Strong's definition for "{word}" is not available in the current dictionary.
+                "{word}" is a {languageLabel} {testament === "NT" ? "New Testament" : "Old Testament"} word
+                not currently in the built-in Strong's dictionary.
+              </Text>
+              <Text style={[styles.noEntrySub, { color: colors.mutedForeground }]}>
+                Try tapping key nouns and verbs like: God, Lord, love, faith, grace,
+                {testament === "NT" ? " Jesus, Christ, spirit, truth, world." : " beginning, created, holy, mercy, covenant."}
               </Text>
             </View>
           )}
 
           <View style={[styles.footer, { borderTopColor: colors.border }]}>
-            <Feather name="book" size={12} color={colors.mutedForeground} />
+            <Feather name="book" size={11} color={colors.mutedForeground} />
             <Text style={[styles.footerText, { color: colors.mutedForeground }]}>
-              Strong's Concordance • {languageLabel} Dictionary
+              Strong's Concordance • {languageLabel} {testament === "NT" ? "NT" : "OT"} Lexicon
             </Text>
           </View>
         </Animated.View>
@@ -136,18 +166,21 @@ export default function WordDefinitionModal({ word, testament, visible, onClose 
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(0,0,0,0.52)",
     justifyContent: "flex-end",
   },
   sheet: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
     borderTopWidth: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,
     paddingTop: 12,
     paddingHorizontal: 20,
-    ...(Platform.OS === "web" ? { maxWidth: 480, alignSelf: "center", width: "100%" } : {}),
+    maxHeight: "75%",
+    ...(Platform.OS === "web"
+      ? { maxWidth: 480, alignSelf: "center", width: "100%" }
+      : {}),
   },
   handle: {
     width: 40,
@@ -161,73 +194,90 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "flex-start",
     marginBottom: 16,
+    gap: 12,
   },
   wordText: {
-    fontSize: 22,
+    fontSize: 24,
     fontFamily: "Inter_700Bold",
     marginBottom: 6,
   },
   langBadge: {
     alignSelf: "flex-start",
     paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 20,
   },
   langLabel: {
     fontSize: 11,
     fontFamily: "Inter_600SemiBold",
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
+    letterSpacing: 0.4,
   },
-  closeBtn: {
-    padding: 4,
-  },
-  body: {
-    gap: 12,
+  closeBtn: { padding: 4, marginTop: 4 },
+  body: { flex: 0 },
+  strongCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 14,
   },
   strongRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    padding: 14,
-    borderRadius: 12,
   },
   strongNum: {
-    fontSize: 18,
+    fontSize: 20,
     fontFamily: "Inter_700Bold",
-    marginBottom: 2,
+    marginBottom: 3,
   },
   translit: {
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: "Inter_500Medium",
     fontStyle: "italic",
   },
   posBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
     borderRadius: 20,
   },
   posText: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
   },
-  divider: {
-    height: 1,
-  },
+  divider: { height: 1, marginBottom: 14 },
   defLabel: {
     fontSize: 10,
     fontFamily: "Inter_600SemiBold",
-    letterSpacing: 1.2,
+    letterSpacing: 1.4,
+    marginBottom: 8,
   },
   definition: {
     fontSize: 16,
     fontFamily: "Inter_400Regular",
-    lineHeight: 24,
+    lineHeight: 26,
+    marginBottom: 16,
   },
   noEntry: {
     alignItems: "center",
-    paddingVertical: 24,
-    gap: 8,
+    paddingVertical: 16,
+    gap: 12,
+    paddingHorizontal: 4,
+  },
+  commonBadge: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  commonTitle: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+  },
+  notFoundIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
   },
   noEntryTitle: {
     fontSize: 16,
@@ -237,13 +287,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: "Inter_400Regular",
     textAlign: "center",
-    lineHeight: 20,
+    lineHeight: 22,
+  },
+  noEntrySub: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    textAlign: "center",
+    lineHeight: 19,
   },
   footer: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginTop: 16,
+    marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
   },
